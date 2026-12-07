@@ -1,0 +1,517 @@
+{
+ "version": 1,
+ "name": "Sample Poster",
+ "width": 1280,
+ "height": 720,
+ "background": {
+  "r": 255,
+  "g": 246,
+  "b": 229,
+  "a": 1
+ },
+ "fonts": [
+  "Helvetica"
+ ],
+ "nodes": [
+  {
+   "id": "root#box",
+   "name": "Background",
+   "type": "rect",
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 720,
+   "rotation": 0,
+   "opacity": 1,
+   "radii": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "fill": {
+    "type": "solid",
+    "color": {
+     "r": 255,
+     "g": 246,
+     "b": 229,
+     "a": 1
+    }
+   },
+   "stroke": null,
+   "shadows": [],
+   "clip": null
+  },
+  {
+   "id": "Header Band#grad",
+   "name": "Header Band gradient",
+   "type": "rect",
+   "x": 0,
+   "y": 0,
+   "w": 1280,
+   "h": 120,
+   "rotation": 0,
+   "opacity": 1,
+   "radii": [
+    0,
+    0,
+    0,
+    0
+   ],
+   "fill": {
+    "type": "gradient",
+    "gradient": {
+     "type": "linear",
+     "angle": 90,
+     "shape": null,
+     "stops": [
+      {
+       "color": {
+        "r": 255,
+        "g": 122,
+        "b": 89,
+        "a": 1
+       },
+       "pos": 0
+      },
+      {
+       "color": {
+        "r": 255,
+        "g": 183,
+        "b": 3,
+        "a": 1
+       },
+       "pos": 1
+      }
+     ],
+     "css": "linear-gradient(90deg, rgb(255, 122, 89), rgb(255, 183, 3))"
+    }
+   },
+   "stroke": null,
+   "shadows": [],
+   "clip": null
+  },
+  {
+   "id": "Title.t0",
+   "name": "Title",
+   "type": "text",
+   "x": 80,
+   "y": 29,
+   "w": 365.84,
+   "h": 63,
+   "rotation": 0,
+   "opacity": 1,
+   "pivot": null,
+   "text": {
+    "content": "Summer Sale",
+    "lines": [
+     {
+      "text": "Summer Sale",
+      "left": 80,
+      "right": 445.84,
+      "width": 365.84,
+      "x": 80,
+      "baseline": 80
+     }
+    ],
+    "fontFamily": "Helvetica",
+    "fontFamilyStack": "Helvetica, Arial, sans-serif",
+    "fontSize": 56,
+    "fontWeight": 700,
+    "fontStyle": "normal",
+    "color": {
+     "r": 255,
+     "g": 255,
+     "b": 255,
+     "a": 1
+    },
+    "align": "left",
+    "letterSpacing": 1,
+    "lineHeight": null,
+    "textDecoration": "none",
+    "boxLeft": 80,
+    "boxWidth": 365.84,
+    "gradientText": false
+   },
+   "clip": null
+  },
+  {
+   "id": "Info Card#box",
+   "name": "Info Card",
+   "type": "rect",
+   "x": 80,
+   "y": 180,
+   "w": 520,
+   "h": 360,
+   "rotation": 0,
+   "opacity": 1,
+   "radii": [
+    24,
+    24,
+    24,
+    24
+   ],
+   "fill": {
+    "type": "solid",
+    "color": {
+     "r": 255,
+     "g": 255,
+     "b": 255,
+     "a": 1
+    }
+   },
+   "stroke": {
+    "width": 4,
+    "color": {
+     "r": 43,
+     "g": 45,
+     "b": 66,
+     "a": 1
+    },
+    "style": "solid"
+   },
+   "shadows": [
+    {
+     "x": 0,
+     "y": 12,
+     "blur": 24,
+     "spread": 0,
+     "color": {
+      "r": 0,
+      "g": 0,
+      "b": 0,
+      "a": 0.18
+     },
+     "inset": false
+    }
+   ],
+   "clip": null
+  },
+  {
+   "id": "Card Title.t0",
+   "name": "Card Title",
+   "type": "text",
+   "x": 116,
+   "y": 216,
+   "w": 224.8,
+   "h": 38,
+   "rotation": 0,
+   "opacity": 1,
+   "pivot": null,
+   "text": {
+    "content": "Fresh and fun",
+    "lines": [
+     {
+      "text": "Fresh and fun",
+      "left": 116,
+      "right": 340.8,
+      "width": 224.8,
+      "x": 116,
+      "baseline": 247
+     }
+    ],
+    "fontFamily": "Helvetica",
+    "fontFamilyStack": "Helvetica, Arial, sans-serif",
+    "fontSize": 34,
+    "fontWeight": 700,
+    "fontStyle": "normal",
+    "color": {
+     "r": 239,
+     "g": 71,
+     "b": 111,
+     "a": 1
+    },
+    "align": "left",
+    "letterSpacing": 0,
+    "lineHeight": null,
+    "textDecoration": "none",
+    "boxLeft": 116,
+    "boxWidth": 448,
+    "gradientText": false
+   },
+   "clip": null
+  },
+  {
+   "id": "Card Body.t0",
+   "name": "Card Body",
+   "type": "text",
+   "x": 116,
+   "y": 270,
+   "w": 424.27,
+   "h": 95,
+   "rotation": 0,
+   "opacity": 1,
+   "pivot": null,
+   "text": {
+    "content": "Everything on this page is rebuilt as native shape and text layers inside After Effects, so you can animate it.",
+    "lines": [
+     {
+      "text": "Everything on this page is rebuilt as",
+      "left": 116,
+      "right": 494.89,
+      "width": 378.89,
+      "x": 116,
+      "baseline": 292
+     },
+     {
+      "text": "native shape and text layers inside After",
+      "left": 116,
+      "right": 540.27,
+      "width": 424.27,
+      "x": 116,
+      "baseline": 326
+     },
+     {
+      "text": "Effects, so you can animate it.",
+      "left": 116,
+      "right": 435.73,
+      "width": 319.73,
+      "x": 116,
+      "baseline": 360
+     }
+    ],
+    "fontFamily": "Helvetica",
+    "fontFamilyStack": "Helvetica, Arial, sans-serif",
+    "fontSize": 24,
+    "fontWeight": 400,
+    "fontStyle": "normal",
+    "color": {
+     "r": 43,
+     "g": 45,
+     "b": 66,
+     "a": 1
+    },
+    "align": "left",
+    "letterSpacing": 0,
+    "lineHeight": 34,
+    "textDecoration": "none",
+    "boxLeft": 116,
+    "boxWidth": 440,
+    "gradientText": false
+   },
+   "clip": null
+  },
+  {
+   "id": "Button#box",
+   "name": "Button",
+   "type": "rect",
+   "x": 80,
+   "y": 580,
+   "w": 240,
+   "h": 72,
+   "rotation": 0,
+   "opacity": 1,
+   "radii": [
+    36,
+    36,
+    36,
+    36
+   ],
+   "fill": {
+    "type": "solid",
+    "color": {
+     "r": 6,
+     "g": 214,
+     "b": 160,
+     "a": 1
+    }
+   },
+   "stroke": null,
+   "shadows": [],
+   "clip": null
+  },
+  {
+   "id": "Button.t0",
+   "name": "Button",
+   "type": "text",
+   "x": 133.11,
+   "y": 600,
+   "w": 133.77,
+   "h": 31,
+   "rotation": 0,
+   "opacity": 1,
+   "pivot": null,
+   "text": {
+    "content": "Shop now",
+    "lines": [
+     {
+      "text": "Shop now",
+      "left": 133.11,
+      "right": 266.88,
+      "width": 133.77,
+      "x": 199.99,
+      "baseline": 625
+     }
+    ],
+    "fontFamily": "Helvetica",
+    "fontFamilyStack": "Helvetica, Arial, sans-serif",
+    "fontSize": 28,
+    "fontWeight": 700,
+    "fontStyle": "normal",
+    "color": {
+     "r": 7,
+     "g": 59,
+     "b": 76,
+     "a": 1
+    },
+    "align": "center",
+    "letterSpacing": 0,
+    "lineHeight": 72,
+    "textDecoration": "none",
+    "boxLeft": 80,
+    "boxWidth": 240,
+    "gradientText": false
+   },
+   "clip": null
+  },
+  {
+   "id": "Dot#box",
+   "name": "Dot",
+   "type": "rect",
+   "x": 700,
+   "y": 200,
+   "w": 200,
+   "h": 200,
+   "rotation": 0,
+   "opacity": 1,
+   "radii": [
+    100,
+    100,
+    100,
+    100
+   ],
+   "fill": {
+    "type": "solid",
+    "color": {
+     "r": 17,
+     "g": 138,
+     "b": 178,
+     "a": 1
+    }
+   },
+   "stroke": null,
+   "shadows": [],
+   "clip": null
+  },
+  {
+   "id": "Photo",
+   "name": "Photo",
+   "type": "image",
+   "x": 940,
+   "y": 180,
+   "w": 240,
+   "h": 240,
+   "rotation": 0,
+   "opacity": 1,
+   "radii": [
+    32,
+    32,
+    32,
+    32
+   ],
+   "image": {
+    "fit": "cover",
+    "natural": [
+     200,
+     200
+    ],
+    "background": false
+   },
+   "clip": null,
+   "file": "assets/Photo.png"
+  },
+  {
+   "id": "Tag#box",
+   "name": "Tag",
+   "type": "rect",
+   "x": 700,
+   "y": 460,
+   "w": 300,
+   "h": 80,
+   "rotation": -6,
+   "opacity": 0.9,
+   "radii": [
+    16,
+    16,
+    0,
+    16
+   ],
+   "fill": {
+    "type": "solid",
+    "color": {
+     "r": 239,
+     "g": 71,
+     "b": 111,
+     "a": 1
+    }
+   },
+   "stroke": null,
+   "shadows": [],
+   "clip": null
+  },
+  {
+   "id": "Tag.t0",
+   "name": "Tag",
+   "type": "text",
+   "x": 785.77,
+   "y": 476.38,
+   "w": 128.36,
+   "h": 46.24,
+   "rotation": -6,
+   "opacity": 0.9,
+   "pivot": {
+    "x": 849.95,
+    "y": 499.5
+   },
+   "text": {
+    "content": "20% OFF",
+    "lines": [
+     {
+      "text": "20% OFF",
+      "left": 785.77,
+      "right": 914.13,
+      "width": 128.36,
+      "x": 849.95,
+      "baseline": 510
+     }
+    ],
+    "fontFamily": "Helvetica",
+    "fontFamilyStack": "Helvetica, Arial, sans-serif",
+    "fontSize": 30,
+    "fontWeight": 400,
+    "fontStyle": "normal",
+    "color": {
+     "r": 255,
+     "g": 255,
+     "b": 255,
+     "a": 1
+    },
+    "align": "center",
+    "letterSpacing": 0,
+    "lineHeight": 80,
+    "textDecoration": "none",
+    "boxLeft": 696.64,
+    "boxWidth": 306.72,
+    "gradientText": false
+   },
+   "clip": null
+  },
+  {
+   "id": "Star",
+   "name": "Star",
+   "type": "svg",
+   "x": 1080,
+   "y": 480,
+   "w": 96,
+   "h": 96,
+   "rotation": 0,
+   "opacity": 1,
+   "clip": null,
+   "file": "assets/Star.svg"
+  }
+ ],
+ "notes": [],
+ "source": {
+  "html": "sample/poster.html"
+ }
+}
