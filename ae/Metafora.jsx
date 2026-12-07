@@ -7,53 +7,113 @@ var MF_DEFAULT_DIR = "/Users/micksee/Documents/ae-mcp-bridge/poster";
 $.evalFile(new File(MF_HOME + "/designSync.jsx"));
 var MF_SYNC = designSync;
 
+var MF_W = 336;
+// Palette from the Metafora design (Main.dc.html). Chip fills are the design's translucent tints pre-blended onto the card colour.
 var MF_C = {
-    bg: [0.137, 0.137, 0.137, 1], surface: [0.173, 0.173, 0.173, 1], surface2: [0.21, 0.21, 0.21, 1],
-    text: [0.9, 0.9, 0.9, 1], muted: [0.66, 0.66, 0.66, 1], blue: [0.216, 0.557, 0.941, 1], blueText: [0.35, 0.64, 0.96, 1],
-    ink: [0.05, 0.1, 0.17, 1], green: [0.5, 0.83, 0.63, 1], red: [0.95, 0.63, 0.63, 1], amber: [0.95, 0.76, 0.42, 1]
+    bg: [0.137, 0.137, 0.137, 1], card: [0.173, 0.173, 0.173, 1], deep: [0.114, 0.114, 0.114, 1], line: [0.227, 0.227, 0.227, 1],
+    text: [0.9, 0.9, 0.9, 1], muted: [0.66, 0.66, 0.66, 1], dim: [0.56, 0.56, 0.56, 1], white: [1, 1, 1, 1],
+    blue: [0.216, 0.557, 0.941, 1], blueText: [0.353, 0.643, 0.961, 1], blueSoft: [0.549, 0.753, 1, 1], ink: [0.05, 0.1, 0.17, 1],
+    green: [0.357, 0.769, 0.541, 1], amber: [0.949, 0.761, 0.42, 1], off: [0.29, 0.29, 0.29, 1], box: [0.478, 0.478, 0.478, 1]
 };
-var MF_VERSION = "0.2";
+var MF_CHIP = {
+    Changed: { bg: [0.18, 0.243, 0.31, 1], fg: [0.549, 0.753, 1, 1] }, Edited: { bg: [0.18, 0.243, 0.31, 1], fg: [0.549, 0.753, 1, 1] },
+    New: { bg: [0.204, 0.267, 0.231, 1], fg: [0.498, 0.831, 0.627, 1] }, Restored: { bg: [0.204, 0.267, 0.231, 1], fg: [0.498, 0.831, 0.627, 1] },
+    Removed: { bg: [0.294, 0.231, 0.231, 1], fg: [0.949, 0.627, 0.627, 1] }, Conflict: { bg: [0.298, 0.267, 0.212, 1], fg: [0.949, 0.761, 0.42, 1] },
+    Animated: { bg: [0.22, 0.22, 0.22, 1], fg: [0.784, 0.784, 0.784, 1] }
+};
+var MF_VERSION = "0.32";
 // Keep one state object across re-runs of this file, so an already open window keeps working.
-var MF = $.global.__MF = $.global.__MF || { win: null, tab: "pull", pullRows: [], pushRows: [], pushData: null, logLines: [] };
+var MF = $.global.__MF = $.global.__MF || { win: null, tab: "pull", pullRows: [], pushRows: [], pushData: null };
+MF.logEntries = MF.logEntries || [];
+if (MF.removeOn === undefined) { MF.removeOn = false; }
+if (!MF.pushMode) { MF.pushMode = "update"; }
+if (!MF.dir) { MF.dir = app.settings.haveSetting("Metafora", "dir") ? app.settings.getSetting("Metafora", "dir") : MF_DEFAULT_DIR; }
 
-function mfPen(g, c) { return g.newPen(g.PenType.SOLID_COLOR, c, 1); }
+function mfPen(g, c, wd) { return g.newPen(g.PenType.SOLID_COLOR, c, wd || 1); }
 function mfBrush(g, c) { return g.newBrush(g.BrushType.SOLID_COLOR, c); }
 function mfFg(el, c) { try { el.graphics.foregroundColor = mfPen(el.graphics, c); } catch (e) { } }
 function mfFont(style, size) { return ScriptUI.newFont("Helvetica", style, size); }
+function mfRedraw(el) { try { el.visible = false; el.visible = true; } catch (e) { } }
 
-function mfLog(msg) {
+function mfFill(g, W, H, c) { g.newPath(); g.rectPath(0, 0, W, H); g.fillPath(mfBrush(g, c)); }
+function mfRR(g, x, y, w, h, r, c) {
+    var br = mfBrush(g, c); r = Math.min(r, w / 2, h / 2);
+    g.newPath(); g.rectPath(x + r, y, w - 2 * r, h); g.fillPath(br);
+    g.newPath(); g.rectPath(x, y + r, w, h - 2 * r); g.fillPath(br);
+    g.newPath(); g.ellipsePath(x, y, 2 * r, 2 * r); g.fillPath(br);
+    g.newPath(); g.ellipsePath(x + w - 2 * r, y, 2 * r, 2 * r); g.fillPath(br);
+    g.newPath(); g.ellipsePath(x, y + h - 2 * r, 2 * r, 2 * r); g.fillPath(br);
+    g.newPath(); g.ellipsePath(x + w - 2 * r, y + h - 2 * r, 2 * r, 2 * r); g.fillPath(br);
+}
+function mfTW(g, s, f) { return g.measureString(s, f).width; }
+function mfStrAt(g, s, c, x, yMid, f) { var ms = g.measureString(s, f); g.drawString(s, mfPen(g, c), x, yMid - ms.height / 2, f); }
+function mfFit(g, s, f, maxW) {
+    if (maxW <= 0) { return ""; }
+    if (mfTW(g, s, f) <= maxW) { return s; }
+    while (s.length > 1 && mfTW(g, s + "…", f) > maxW) { s = s.substring(0, s.length - 1); }
+    return s + "…";
+}
+function mfLine(g, pts, c, wd) {
+    g.newPath(); g.moveTo(pts[0][0], pts[0][1]);
+    for (var i = 1; i < pts.length; i++) { if (pts[i] === null) { i++; g.moveTo(pts[i][0], pts[i][1]); } else { g.lineTo(pts[i][0], pts[i][1]); } }
+    g.strokePath(mfPen(g, c, wd));
+}
+
+// A drawing surface: a button whose look comes from draw(g, W, H, el). Clicks go to onClick if given.
+function mfSurface(parent, w, h, draw, onClick) {
+    var b = parent.add("button", undefined, "");
+    b.preferredSize = [w, h]; b.mfDraw = draw;
+    b.onDraw = function () { this.mfDraw(this.graphics, this.size.width, this.size.height, this); };
+    if (onClick) { b.onClick = function () { onClick(this); }; }
+    return b;
+}
+
+function mfLog(msg, dir) {
     var d = new Date();
     function z(n) { return n < 10 ? "0" + n : "" + n; }
-    MF.logLines.unshift(z(d.getHours()) + ":" + z(d.getMinutes()) + "  " + msg);
-    if (MF.logLines.length > 40) { MF.logLines.pop(); }
-    if (MF.logText) { MF.logText.text = MF.logLines.join("\n"); }
+    MF.logEntries.unshift({ time: z(d.getHours()) + ":" + z(d.getMinutes()), dir: dir || "•", text: msg });
+    if (MF.logEntries.length > 40) { MF.logEntries.pop(); }
+    if (MF.logList) { mfRenderLog(); }
 }
 function mfStatus(msg) { MF.status.text = msg; }
+function mfSetMsg(tab, msg) { MF[tab + "Msg"] = msg; if (MF.tab === tab) { MF.status.text = msg; } }
 
+// Buttons: primary (blue), ghost (outlined) and seg (segmented control half).
 function mfBtn(parent, label, w, h, kind, onClick) {
     var b = parent.add("button", undefined, label);
     b.preferredSize = [w, h]; b.mfLabel = label; b.mfKind = kind; b.mfOn = false;
     b.onDraw = function () {
-        var g = this.graphics, W = this.size.width, H = this.size.height, bg, fg;
-        if (this.mfKind === "primary") { bg = MF_C.blue; fg = MF_C.ink; }
-        else if (this.mfKind === "tab") { bg = MF_C.bg; fg = this.mfOn ? [1, 1, 1, 1] : MF_C.muted; }
-        else { bg = MF_C.surface2; fg = MF_C.text; }
-        if (this.mfDisabled) { bg = MF_C.surface2; fg = MF_C.muted; }
-        g.newPath(); g.rectPath(0, 0, W, H); g.fillPath(mfBrush(g, bg));
-        if (this.mfKind === "tab" && this.mfOn) { g.newPath(); g.rectPath(0, H - 2, W, 2); g.fillPath(mfBrush(g, MF_C.blue)); }
-        var f = mfFont("BOLD", 12), ms = g.measureString(this.mfLabel, f);
-        g.drawString(this.mfLabel, mfPen(g, fg), (W - ms.width) / 2, (H - ms.height) / 2 - (this.mfKind === "tab" ? 1 : 0), f);
+        var g = this.graphics, W = this.size.width, H = this.size.height, f = mfFont("BOLD", 12), fg = MF_C.text, k = this.mfKind;
+        mfFill(g, W, H, k === "seg" ? MF_C.deep : MF_C.bg);
+        if (k === "primary") {
+            if (this.mfDone) { mfRR(g, 0, 0, W, H, 4, MF_C.green); fg = MF_C.ink; }
+            else if (this.mfDisabled) { mfRR(g, 0, 0, W, H, 4, [0.227, 0.227, 0.227, 1]); fg = MF_C.muted; }
+            else { mfRR(g, 0, 0, W, H, 4, MF_C.blue); fg = MF_C.ink; }
+        } else if (k === "seg") {
+            if (this.mfOn) { mfRR(g, 2, 2, W - 4, H - 4, 3, MF_C.blue); fg = MF_C.ink; } else { fg = [0.85, 0.85, 0.85, 1]; }
+            f = mfFont("BOLD", 11);
+        } else {
+            mfRR(g, 0, 0, W, H, 4, [0.267, 0.267, 0.267, 1]); mfRR(g, 1, 1, W - 2, H - 2, 3, MF_C.bg);
+            if (this.mfDisabled) { fg = MF_C.muted; }
+        }
+        var ms = g.measureString(this.mfLabel, f);
+        g.drawString(this.mfLabel, mfPen(g, fg), (W - ms.width) / 2, (H - ms.height) / 2, f);
     };
     b.onClick = function () { if (!this.mfDisabled) { onClick(); } };
     return b;
 }
-function mfSetLabel(b, label) { b.mfLabel = label; b.visible = false; b.visible = true; }
+function mfSetLabel(b, label) { b.mfLabel = label; mfRedraw(b); }
 
 function mfText(parent, text, color, w, bold, trunc) {
     var t = parent.add("statictext", undefined, text, trunc ? { truncate: "end" } : undefined);
     if (w) { t.preferredSize.width = w; }
-    t.graphics.font = mfFont(bold ? "BOLD" : "REGULAR", 12);
+    t.graphics.font = mfFont(bold ? "BOLD" : "REGULAR", 11);
     mfFg(t, color);
+    return t;
+}
+function mfHint(parent, text) {
+    var t = parent.add("statictext", undefined, text, { multiline: true });
+    t.preferredSize = [MF_W, 40]; t.graphics.font = mfFont("REGULAR", 11); mfFg(t, MF_C.dim);
     return t;
 }
 
@@ -64,31 +124,87 @@ function mfFindComp(name) {
     }
     return null;
 }
-function mfDir() { return MF.dirField.text.replace(/\/+$/, ""); }
+function mfDir() { return String(MF.dir).replace(/\/+$/, ""); }
+
+// ---- chrome: header, link bar, tabs, footer ---------------------------------------------------------
+function mfDrawBrand(g, W, H) {
+    mfFill(g, W, H, MF_C.bg);
+    var o = 0, s = 22 / 32, y0 = (H - 22) / 2;
+    function P(x, y) { return [o + 2 + x * s, y0 + y * s]; }
+    mfLine(g, [P(27, 10), P(6, 10), null, P(11.5, 4.5), P(6, 10), P(11.5, 15.5)], MF_C.blueSoft, 2.2);
+    mfLine(g, [P(5, 22), P(26, 22), null, P(20.5, 16.5), P(26, 22), P(20.5, 27.5)], MF_C.blue, 2.2);
+    mfStrAt(g, "Metafora", MF_C.white, 32, H / 2, mfFont("BOLD", 15));
+}
+function mfDrawState(g, W, H) {
+    mfFill(g, W, H, MF_C.bg);
+    var s = MF.linked ? "Linked" : "Not linked", f = mfFont("REGULAR", 11), tw = mfTW(g, s, f), x = W - 6 - tw;
+    mfStrAt(g, s, MF_C.muted, x, H / 2, f);
+    g.newPath(); g.ellipsePath(x - 12, H / 2 - 3, 6, 6); g.fillPath(mfBrush(g, MF.linked ? MF_C.green : MF_C.amber));
+}
+function mfDrawGear(g, W, H) {
+    mfFill(g, W, H, MF_C.bg);
+    var c = [0.78, 0.78, 0.78, 1], x0 = (W - 15) / 2, y0 = (H - 15) / 2;
+    mfLine(g, [[x0, y0 + 4], [x0 + 15, y0 + 4], null, [x0, y0 + 11], [x0 + 15, y0 + 11]], c, 1.4);
+    g.newPath(); g.ellipsePath(x0 + 9, y0 + 2, 4, 4); g.fillPath(mfBrush(g, c));
+    g.newPath(); g.ellipsePath(x0 + 3, y0 + 9, 4, 4); g.fillPath(mfBrush(g, c));
+}
+function mfDrawLink(g, W, H) {
+    mfFill(g, W, H, MF_C.bg); mfRR(g, 0, 0, W, H, 4, MF_C.card);
+    var fb = mfFont("BOLD", 11), fr = mfFont("REGULAR", 11), a = MF.linkDesign || "No design", b = MF.linkComp || "no comp yet", x = 10;
+    mfStrAt(g, a, MF_C.white, x, H / 2, fb); x += mfTW(g, a, fb) + 12;
+    mfLine(g, [[x, H / 2 - 2], [x + 11, H / 2 - 2], null, [x + 8, H / 2 - 5], [x + 11, H / 2 - 2], [x + 8, H / 2 + 1], null, [x + 11, H / 2 + 3], [x, H / 2 + 3], null, [x + 3, H / 2], [x, H / 2 + 3], [x + 3, H / 2 + 6]], MF_C.blueText, 1.2);
+    x += 24;
+    var lay = "", lw = 0;
+    if (MF.linkLayers) { lay = MF.linkLayers + " layer"; if (MF.linkLayers !== 1) { lay += "s"; } lw = mfTW(g, lay, fr) + 10; }
+    mfStrAt(g, mfFit(g, b, fb, W - x - lw - 10), MF_C.white, x, H / 2, fb);
+    if (lay) { mfStrAt(g, lay, MF_C.muted, W - 10 - mfTW(g, lay, fr), H / 2, fr); }
+}
+function mfTabCount(k) { var n = MF.tabCount ? MF.tabCount[k] : 0; return n || 0; }
+function mfDrawTab(g, W, H, el) {
+    mfFill(g, W, H, MF_C.bg);
+    var on = (MF.tab === el.mfKey), f = mfFont("BOLD", 12), n = mfTabCount(el.mfKey), cs = n ? "" + n : "", pw = cs ? mfTW(g, cs, mfFont("REGULAR", 10)) + 12 : 0;
+    var tw = mfTW(g, el.mfLabelText, f), total = tw + (cs ? 5 + pw : 0), x = (W - total) / 2;
+    g.newPath(); g.rectPath(0, H - 1, W, 1); g.fillPath(mfBrush(g, MF_C.line));
+    if (on) { g.newPath(); g.rectPath(0, H - 2, W, 2); g.fillPath(mfBrush(g, MF_C.blue)); }
+    mfStrAt(g, el.mfLabelText, on ? MF_C.white : MF_C.muted, x, H / 2 - 1, f);
+    if (cs) { mfRR(g, x + tw + 5, H / 2 - 9, pw, 16, 8, [0.212, 0.212, 0.212, 1]); mfStrAt(g, cs, [0.85, 0.85, 0.85, 1], x + tw + 5 + 6, H / 2 - 1, mfFont("REGULAR", 10)); }
+}
+function mfDrawFoot(g, W, H) {
+    mfFill(g, W, H, MF_C.deep);
+    var f = mfFont("REGULAR", 11);
+    mfStrAt(g, MF.footer || "", MF_C.dim, 10, H / 2, f);
+    var r = "Auto-sync off"; mfStrAt(g, r, MF_C.dim, W - 10 - mfTW(g, r, f), H / 2, f);
+}
+function mfChrome() {
+    var k, n = 0;
+    if (!MF.win) { return; }
+    for (k in MF.tabs) { if (MF.tabs.hasOwnProperty(k)) { mfRedraw(MF.tabs[k]); } }
+    mfRedraw(MF.stateS); mfRedraw(MF.linkS); mfRedraw(MF.footS);
+}
 
 // ---- list rendering ------------------------------------------------------------------------------
 function mfClear(g) { while (g.children.length) { g.remove(g.children[0]); } }
-function mfStatusColor(s) {
-    if (s === "New" || s === "Restored") { return MF_C.green; }
-    if (s === "Removed") { return MF_C.red; }
-    if (s === "Conflict") { return MF_C.amber; }
-    if (s === "Animated") { return MF_C.muted; }
-    return MF_C.blueText;
+function mfDrawRow(g, W, H, el) {
+    var row = el.mfRow, chip = MF_CHIP[row.status] || MF_CHIP.Changed;
+    mfFill(g, W, H, MF_C.bg); mfRR(g, 0, 0, W, H, 4, MF_C.card);
+    var y = (H - 14) / 2;
+    if (row.noCheck) { mfRR(g, 10, y, 14, 14, 3, [0.227, 0.227, 0.227, 1]); mfRR(g, 11.5, y + 1.5, 11, 11, 2, MF_C.card); }
+    else if (row.checked) { mfRR(g, 10, y, 14, 14, 3, MF_C.blue); mfLine(g, [[13.5, y + 7.3], [16.3, y + 10], [20.8, y + 4.4]], MF_C.ink, 1.8); }
+    else { mfRR(g, 10, y, 14, 14, 3, MF_C.box); mfRR(g, 11.5, y + 1.5, 11, 11, 2, MF_C.card); }
+    var fb = mfFont("BOLD", 12), fr = mfFont("REGULAR", 11), fc = mfFont("BOLD", 10);
+    var cw = mfTW(g, row.status, fc) + 14, cx = W - 10 - cw;
+    mfRR(g, cx, (H - 17) / 2, cw, 17, 8.5, chip.bg); mfStrAt(g, row.status, chip.fg, cx + 7, H / 2, fc);
+    var name = mfFit(g, row.label, fb, 112), nx = 32;
+    mfStrAt(g, name, MF_C.text, nx, H / 2, fb);
+    var dx = nx + mfTW(g, name, fb) + 8;
+    mfStrAt(g, mfFit(g, row.desc, fr, cx - 8 - dx), MF_C.muted, dx, H / 2, fr);
 }
 function mfRender(container, rows, onChange) {
     mfClear(container);
-    if (!rows.length) { mfText(container, "Nothing to show.", MF_C.muted, 340, false, false); }
     for (var i = 0; i < rows.length; i++) {
         (function (row) {
-            var g = container.add("group"); g.orientation = "row"; g.alignChildren = ["left", "center"]; g.spacing = 8;
-            if (row.noCheck) { var sp = g.add("group"); sp.preferredSize.width = 20; }
-            else {
-                var cb = g.add("checkbox", undefined, ""); cb.value = row.checked;
-                cb.onClick = function () { row.checked = this.value; if (onChange) { onChange(); } };
-            }
-            mfText(g, row.label, MF_C.text, 104, true, true);
-            mfText(g, row.desc, MF_C.muted, 150, false, true);
-            mfText(g, row.status, mfStatusColor(row.status), 58, true, false);
+            var s = mfSurface(container, MF_W, 34, mfDrawRow, function (el) { if (row.noCheck) { return; } row.checked = !row.checked; mfRedraw(el); if (onChange) { onChange(); } });
+            s.mfRow = row; s.alignment = ["fill", "top"];
         })(rows[i]);
     }
     MF.win.layout.layout(true);
@@ -96,11 +212,28 @@ function mfRender(container, rows, onChange) {
 function mfCount(rows) { var n = 0; for (var i = 0; i < rows.length; i++) { if (rows[i].checked && !rows[i].noCheck) { n++; } } return n; }
 function mfPlural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
 
+function mfRenderLog() {
+    mfClear(MF.logList);
+    if (!MF.logEntries.length) { mfHint(MF.logList, "No activity yet."); }
+    for (var i = 0; i < MF.logEntries.length && i < 9; i++) {
+        var s = mfSurface(MF.logList, MF_W, 28, function (g, W, H, el) {
+            var e = el.mfEntry, f = mfFont("REGULAR", 11);
+            mfFill(g, W, H, MF_C.bg); g.newPath(); g.rectPath(0, H - 1, W, 1); g.fillPath(mfBrush(g, [0.18, 0.18, 0.18, 1]));
+            mfStrAt(g, e.time, MF_C.dim, 0, H / 2, f); mfStrAt(g, e.dir, MF_C.blueText, 44, H / 2, mfFont("BOLD", 12));
+            mfStrAt(g, mfFit(g, e.text, mfFont("REGULAR", 12), W - 66), MF_C.text, 62, H / 2, mfFont("REGULAR", 12));
+        });
+        s.mfEntry = MF.logEntries[i]; s.alignment = ["fill", "top"];
+    }
+    if (MF.win) { MF.win.layout.layout(true); }
+}
+
 // ---- pull ------------------------------------------------------------------------------------------
 function mfPullCheck() {
     var dir = mfDir(), scene = ds_loadJson(dir + "/scene.json");
-    if (!scene) { mfStatus("No scene.json in " + dir); MF.pullRows = []; mfRender(MF.pullList, MF.pullRows); return; }
+    if (!scene) { mfSetMsg("pull", "No scene.json in " + dir); MF.pullRows = []; MF.linked = false; MF.linkDesign = ""; MF.linkComp = ""; MF.tabCount.pull = 0; mfRender(MF.pullList, MF.pullRows); mfPullButton(); mfChrome(); return; }
     var comp = mfFindComp(scene.name), rows = [], existing = {}, hashes = {}, i, id;
+    MF.linkDesign = scene.title || scene.name; MF.linkComp = comp ? comp.name : ""; MF.linkLayers = comp ? comp.numLayers : 0; MF.linked = !!comp;
+    if (MF.linkDesign === MF.linkComp) { MF.linkDesign = "Claude design"; }
     var conflict = {}, syBy = {};
     if (comp) {
         for (i = 1; i <= comp.numLayers; i++) {
@@ -124,17 +257,20 @@ function mfPullCheck() {
     }
     for (id in existing) {
         if (!existing.hasOwnProperty(id) || id.indexOf("|") !== -1 || ids[id] || existing[id].name.indexOf("[removed]") === 0) { continue; }
-        rows.push({ id: id, label: existing[id].name, desc: "Deleted in the design", status: "Removed", checked: false });
+        rows.push({ id: id, label: existing[id].name, desc: "Deleted in the design", status: "Removed", checked: MF.removeOn });
     }
     MF.pullRows = rows; MF.pullScene = scene;
-    mfStatus(rows.length ? "The design has " + mfPlural(rows.length, "change") + " for " + scene.name : scene.name + " is up to date");
+    MF.tabCount.pull = rows.length;
+    mfSetMsg("pull", rows.length ? "Claude has " + mfPlural(rows.length, "change") + " for " + scene.name : scene.name + " is up to date");
     mfRender(MF.pullList, rows, mfPullButton);
-    mfPullButton();
+    mfPullButton(); mfChrome();
 }
 function mfPullButton() {
     var n = mfCount(MF.pullRows);
-    MF.pullBtn.mfDisabled = (n === 0);
-    mfSetLabel(MF.pullBtn, n ? "Pull " + mfPlural(n, "change") : "Nothing selected");
+    MF.pullBtn.mfDisabled = (n === 0); MF.pullBtn.mfDone = false;
+    var pl = "Up to date";
+    if (n) { pl = "Pull " + mfPlural(n, "change"); } else if (MF.pullRows.length) { pl = "Select changes"; }
+    mfSetLabel(MF.pullBtn, pl);
 }
 function mfPullApply() {
     var scene = MF.pullScene; if (!scene) { return; }
@@ -144,17 +280,32 @@ function mfPullApply() {
     try { res = JSON.parse(MF_SYNC({ scenePath: mfDir() + "/scene.json", compName: scene.name, onlyIds: only, removeIds: rem })); }
     catch (e) { mfLog("Pull failed: " + e.toString()); mfStatus("Pull failed: " + e.toString()); return; }
     var msg = "Pulled " + mfPlural(res.created + res.updated, "layer") + " (" + res.created + " new)" + (res.skippedAnimatedProps ? ", " + res.skippedAnimatedProps + " keyframed kept" : "") + (res.errors.length ? ", " + res.errors.length + " errors" : "");
-    mfLog(msg + (res.errors.length ? ": " + res.errors[0] : ""));
-    mfPullCheck();
-    mfStatus(msg);
+    mfLog(msg + (res.errors.length ? ": " + res.errors[0] : ""), "←");
+    mfPullCheck(); mfPushCheck();
+    mfSetMsg("pull", msg);
+    MF.pullBtn.mfDone = true; mfSetLabel(MF.pullBtn, "Pulled");
+}
+function mfPullAll() {
+    var scene = MF.pullScene; if (!scene) { return; }
+    if (!confirm("Re-pull everything from the design?\n\nThis overwrites static edits you made in After Effects. Keyframes and expressions are kept.")) { return; }
+    var res;
+    try { res = JSON.parse(MF_SYNC({ scenePath: mfDir() + "/scene.json", compName: scene.name, force: true })); }
+    catch (e) { mfLog("Re-pull failed: " + e.toString()); mfSetMsg("pull", "Re-pull failed: " + e.toString()); return; }
+    var msg = "Re-pulled " + mfPlural(res.created + res.updated, "layer") + (res.errors.length ? ", " + res.errors.length + " errors" : "");
+    mfLog(msg, "←"); mfPullCheck(); mfPushCheck(); mfSetMsg("pull", msg);
+}
+function mfToggleRemove() {
+    MF.removeOn = !MF.removeOn;
+    for (var i = 0; i < MF.pullRows.length; i++) { if (MF.pullRows[i].status === "Removed") { MF.pullRows[i].checked = MF.removeOn; } }
+    mfRedraw(MF.switchS); mfRender(MF.pullList, MF.pullRows, mfPullButton); mfPullButton();
 }
 
 // ---- push ------------------------------------------------------------------------------------------
 function mfPushCheck() {
     var dir = mfDir(), scene = ds_loadJson(dir + "/scene.json");
-    if (!scene) { mfStatus("No scene.json in " + dir); return; }
+    if (!scene) { mfSetMsg("push", "No scene.json in " + dir); return; }
     var comp = mfFindComp(scene.name), base = ds_loadJson(dir + "/" + scene.name + ".baseline.json");
-    if (!comp || !base) { MF.pushRows = []; mfStatus("Pull this design first so Metafora has something to compare against."); mfRender(MF.pushList, MF.pushRows); mfPushButton(); return; }
+    if (!comp || !base) { MF.pushRows = []; MF.tabCount.push = 0; mfSetMsg("push", "Pull this design first so Metafora has something to compare against."); mfRender(MF.pushList, MF.pushRows); mfPushButton(); mfChrome(); return; }
     var cur = ds_snapshot(comp), d = ds_diff(base, cur), rows = [], i;
     for (i = 0; i < d.changes.length; i++) {
         var c = d.changes[i];
@@ -162,14 +313,19 @@ function mfPushCheck() {
     }
     for (i = 0; i < d.skipped.length; i++) { rows.push({ id: d.skipped[i].id, label: ds_elementOf(d.skipped[i].id), desc: d.skipped[i].why, status: "Animated", checked: false, noCheck: true }); }
     MF.pushRows = rows; MF.pushData = { diff: d, cur: cur, base: base, comp: scene.name };
-    mfStatus(d.changes.length ? "After Effects has " + mfPlural(d.changes.length, "edit") + " since the last sync" : "No edits in After Effects since the last sync");
+    MF.tabCount.push = d.changes.length;
+    var tot = comp.numLayers; MF.footer = tot + " layers · " + Math.max(0, tot - d.changes.length) + " in sync · " + d.changes.length + " modified";
+    mfSetMsg("push", d.changes.length ? "After Effects has " + mfPlural(d.changes.length, "edit") + " since the last sync" : "No edits in After Effects since the last sync");
     mfRender(MF.pushList, rows, mfPushButton);
-    mfPushButton();
+    mfPushButton(); mfChrome();
 }
 function mfPushButton() {
     var n = mfCount(MF.pushRows);
-    MF.pushBtn.mfDisabled = (n === 0);
-    mfSetLabel(MF.pushBtn, n ? "Push " + mfPlural(n, "edit") + " to the design" : "Nothing selected");
+    MF.pushBtn.mfDisabled = (n === 0); MF.pushBtn.mfDone = false;
+    var ql = "Nothing to push";
+    if (n) { ql = (MF.pushMode === "chat") ? "Save " + mfPlural(n, "edit") + " for Claude" : "Push " + mfPlural(n, "edit") + " to the design"; }
+    else if (MF.pushRows.length) { ql = "Select edits"; }
+    mfSetLabel(MF.pushBtn, ql);
 }
 function mfPushApply() {
     var pd = MF.pushData; if (!pd) { return; }
@@ -179,7 +335,7 @@ function mfPushApply() {
     if (!picked.length) { return; }
     ds_saveJson(dir + "/push_changes.json", { changes: picked, skipped: pd.diff.skipped });
     var design = new File(dir + "/design.html"), tool = new File(MF_HOME + "/tools/push.py"), note = "", acceptedN = 0;
-    if (design.exists && tool.exists) {
+    if (design.exists && tool.exists && MF.pushMode !== "chat") {
         var out = "", rep = null;
         try { out = system.callSystem('/usr/bin/python3 "' + tool.fsName + '" patch "' + design.fsName + '" "' + dir + '/push_changes.json" --out "' + design.fsName + '" 2>&1'); } catch (e) { out = e.toString(); }
         var j = String(out).indexOf("{");
@@ -202,7 +358,8 @@ function mfPushApply() {
         }
     } else { note = "saved push_changes.json, ask Claude to apply it to the design"; }
     var msg = "Push: " + note;
-    mfLog(msg); mfPushCheck(); mfStatus(msg);
+    mfLog(msg, "→"); mfPushCheck(); mfSetMsg("push", msg);
+    if (MF.pushMode !== "chat" && acceptedN) { MF.pushBtn.mfDone = true; mfSetLabel(MF.pushBtn, "Sent"); }
 }
 
 // ---- window ----------------------------------------------------------------------------------------
@@ -338,7 +495,7 @@ function mfChatSend() {
     if (MF.chatMsgs.length > 12) { MF.chatMsgs.splice(0, MF.chatMsgs.length - 12); }
     mfStatus("Claude is thinking…"); MF.win.update();
     var r = mfApiCall(MF.chatMsgs);
-    if (r.error) { MF.chatMsgs.pop(); mfChatAdd("Metafora", r.error); mfStatus(r.error); mfLog("Chat error: " + r.error); return; }
+    if (r.error) { MF.chatMsgs.pop(); mfChatAdd("Metafora", r.error); mfStatus(r.error); mfLog("Chat error: " + r.error, "•"); return; }
     MF.chatMsgs.push({ role: "assistant", content: r.text });
     var acts = mfParseActions(r.text);
     mfChatAdd("Claude", mfStripActions(r.text) || "(no text)");
@@ -355,7 +512,7 @@ function mfChatApplyNow() {
     var res = mfApplyActions(MF.pendingActions), n = MF.pendingActions.length;
     MF.pendingActions = null; MF.chatApply.mfDisabled = true; mfSetLabel(MF.chatApply, "No edits proposed");
     var msg = "Applied " + res.done + " of " + n + (res.fails.length ? ". Skipped: " + res.fails.join("; ") : "");
-    mfChatAdd("Metafora", msg); mfLog(msg); mfStatus(msg);
+    mfChatAdd("Metafora", msg); mfLog(msg, "•"); mfStatus(msg);
 }
 function mfSetKey() {
     var d = new Window("dialog", "Anthropic API key");
@@ -369,21 +526,41 @@ function mfBuildChat(stack) {
     MF.chatLog = ""; MF.chatMsgs = []; MF.pendingActions = null;
     MF.chatG = stack.add("group"); MF.chatG.orientation = "column"; MF.chatG.alignChildren = ["fill", "top"]; MF.chatG.spacing = 8;
     MF.chatOut = MF.chatG.add("edittext", undefined, "Ask Claude about this comp, or tell it what to change. Example: move the Title down 40 px.", { multiline: true, readonly: true, scrollable: true });
-    MF.chatOut.preferredSize = [340, 190]; MF.chatOut.graphics.font = mfFont("REGULAR", 11);
+    MF.chatOut.preferredSize = [MF_W, 150]; MF.chatOut.graphics.font = mfFont("REGULAR", 11);
     MF.chatIn = MF.chatG.add("edittext", undefined, "", { multiline: true, enterKeySignalsOnChange: true });
-    MF.chatIn.preferredSize = [340, 44]; MF.chatIn.graphics.font = mfFont("REGULAR", 12);
+    MF.chatIn.preferredSize = [MF_W, 44]; MF.chatIn.graphics.font = mfFont("REGULAR", 12);
     MF.chatIn.onChange = function () { /* Return sends via the button; keeps multi-line safe */ };
     var row = MF.chatG.add("group"); row.orientation = "row";
-    mfBtn(row, "Send", 86, 30, "primary", mfChatSend);
-    MF.chatApply = mfBtn(row, "No edits proposed", 150, 30, "ghost", mfChatApplyNow); MF.chatApply.mfDisabled = true;
-    mfBtn(row, "Set key", 90, 30, "ghost", mfSetKey);
+    mfBtn(row, "Send", 86, 32, "primary", mfChatSend);
+    MF.chatApply = mfBtn(row, "No edits proposed", 150, 32, "ghost", mfChatApplyNow); MF.chatApply.mfDisabled = true;
+    mfBtn(row, "Set key", 90, 32, "ghost", mfSetKey);
 }
 
 function mfShowTab(t) {
     MF.tab = t;
     MF.pullG.visible = (t === "pull"); MF.pushG.visible = (t === "push"); MF.logG.visible = (t === "log"); MF.chatG.visible = (t === "chat");
-    for (var k in MF.tabs) { if (MF.tabs.hasOwnProperty(k)) { MF.tabs[k].mfOn = (k === t); MF.tabs[k].visible = false; MF.tabs[k].visible = true; } }
-    if (t === "pull") { mfPullCheck(); } else if (t === "push") { mfPushCheck(); }
+    if (t === "pull") { mfPullCheck(); } else if (t === "push") { mfPushCheck(); } else if (t === "log") { mfRenderLog(); }
+    var sm = "";
+    if (t === "pull" || t === "push") { sm = MF[t + "Msg"] || ""; }
+    else if (t === "chat" && !mfKey()) { sm = "Add your Anthropic API key in Settings to chat."; }
+    MF.status.text = sm;
+    mfChrome();
+}
+
+function mfSettings() {
+    var d = new Window("dialog", "Metafora settings");
+    d.orientation = "column"; d.alignChildren = ["fill", "top"]; d.margins = 16; d.spacing = 10;
+    d.add("statictext", undefined, "Design folder (scene.json and design.html)");
+    var r = d.add("group"); r.orientation = "row";
+    var e = r.add("edittext", undefined, MF.dir); e.preferredSize = [300, 24];
+    var br = r.add("button", undefined, "Browse…");
+    br.onClick = function () { var f = Folder.selectDialog("Folder with the design (scene.json, design.html)"); if (f) { e.text = f.fsName; } };
+    var k = d.add("group"); k.orientation = "row"; k.alignChildren = ["left", "center"];
+    k.add("statictext", undefined, mfKey() ? "Anthropic API key: saved" : "Anthropic API key: not set");
+    var kb = k.add("button", undefined, mfKey() ? "Change key…" : "Set key…");
+    kb.onClick = function () { mfSetKey(); };
+    var g = d.add("group"); g.alignment = "right"; g.add("button", undefined, "Cancel", { name: "cancel" }); g.add("button", undefined, "Save", { name: "ok" });
+    if (d.show() === 1 && e.text) { MF.dir = e.text; app.settings.saveSetting("Metafora", "dir", e.text); mfShowTab(MF.tab); }
 }
 
 function metaforaOpen() {
@@ -398,56 +575,69 @@ function metaforaOpen() {
         w = new Window("palette", "Metafora", undefined, { resizeable: true });
         $.global.__mfWin = w; $.global.__mfVersion = MF_VERSION;
     }
-    MF.win = w;
+    MF.win = w; MF.tabCount = { pull: 0, push: 0 };
     w.orientation = "column"; w.alignChildren = ["fill", "top"]; w.margins = 12; w.spacing = 8;
     w.graphics.backgroundColor = mfBrush(w.graphics, MF_C.bg);
 
-    var head = w.add("group"); head.orientation = "row"; head.alignChildren = ["left", "center"];
-    var t = mfText(head, "Metafora", [1, 1, 1, 1], 0, true, false); t.graphics.font = mfFont("BOLD", 16);
-    head.add("statictext", undefined, "").preferredSize.width = 150;
-    mfText(head, "Claude  ⇄  After Effects", MF_C.muted, 0, false, false);
+    var head = w.add("group"); head.orientation = "row"; head.spacing = 0; head.alignChildren = ["left", "center"];
+    mfSurface(head, 130, 36, mfDrawBrand);
+    MF.stateS = mfSurface(head, 178, 36, mfDrawState);
+    mfSurface(head, 28, 36, mfDrawGear, mfSettings);
+    MF.linkS = mfSurface(w, MF_W, 30, mfDrawLink); MF.linkS.alignment = ["fill", "top"];
 
-    var dg = w.add("group"); dg.orientation = "row"; dg.alignChildren = ["left", "center"];
-    MF.dirField = dg.add("edittext", undefined, app.settings.haveSetting("Metafora", "dir") ? app.settings.getSetting("Metafora", "dir") : MF_DEFAULT_DIR);
-    MF.dirField.preferredSize = [276, 24];
-    MF.dirField.onChange = function () { app.settings.saveSetting("Metafora", "dir", this.text); mfShowTab(MF.tab); };
-    mfBtn(dg, "Browse", 64, 24, "ghost", function () {
-        var f = Folder.selectDialog("Folder with the design (scene.json, design.html)");
-        if (f) { MF.dirField.text = f.fsName; app.settings.saveSetting("Metafora", "dir", f.fsName); mfShowTab(MF.tab); }
-    });
+    var tg = w.add("group"); tg.orientation = "row"; tg.spacing = 0; tg.alignment = ["fill", "top"]; MF.tabs = {};
+    var defs = [["pull", "Pull"], ["push", "Push"], ["chat", "Chat"], ["log", "History"]];
+    for (var q = 0; q < defs.length; q++) {
+        (function (k, label) {
+            var tb = mfSurface(tg, 84, 32, mfDrawTab, function () { mfShowTab(k); });
+            tb.mfKey = k; tb.mfLabelText = label; MF.tabs[k] = tb;
+        })(defs[q][0], defs[q][1]);
+    }
 
-    var tg = w.add("group"); tg.orientation = "row"; tg.spacing = 0; MF.tabs = {};
-    MF.tabs.pull = mfBtn(tg, "Pull", 85, 28, "tab", function () { mfShowTab("pull"); });
-    MF.tabs.push = mfBtn(tg, "Push", 85, 28, "tab", function () { mfShowTab("push"); });
-    MF.tabs.chat = mfBtn(tg, "Chat", 85, 28, "tab", function () { mfShowTab("chat"); });
-    MF.tabs.log = mfBtn(tg, "History", 85, 28, "tab", function () { mfShowTab("log"); });
-
-    MF.status = mfText(w, "", MF_C.muted, 340, false, true);
+    MF.status = mfText(w, "", MF_C.muted, MF_W, false, true);
 
     var stack = w.add("group"); stack.orientation = "stack"; stack.alignChildren = ["fill", "top"];
 
+    // Pull
     MF.pullG = stack.add("group"); MF.pullG.orientation = "column"; MF.pullG.alignChildren = ["fill", "top"]; MF.pullG.spacing = 8;
-    MF.pullList = MF.pullG.add("group"); MF.pullList.orientation = "column"; MF.pullList.alignChildren = ["fill", "top"]; MF.pullList.spacing = 6;
-    mfText(MF.pullG, "Keyframes and expressions are never overwritten. Conflicts are unchecked by default.", MF_C.muted, 340, false, true);
-    var pb = MF.pullG.add("group"); pb.orientation = "row";
-    MF.pullBtn = mfBtn(pb, "Pull", 226, 30, "primary", mfPullApply);
-    mfBtn(pb, "Check again", 110, 30, "ghost", mfPullCheck);
+    MF.pullList = MF.pullG.add("group"); MF.pullList.orientation = "column"; MF.pullList.alignChildren = ["fill", "top"]; MF.pullList.spacing = 4;
+    MF.switchS = mfSurface(MF.pullG, MF_W, 28, function (g, W, H) {
+        mfFill(g, W, H, MF_C.bg); mfStrAt(g, "Remove layers deleted in the design", [0.81, 0.81, 0.81, 1], 0, H / 2, mfFont("REGULAR", 12));
+        mfRR(g, W - 32, (H - 18) / 2, 32, 18, 9, MF.removeOn ? MF_C.blue : MF_C.off);
+        g.newPath(); g.ellipsePath(W - 32 + (MF.removeOn ? 17 : 3), (H - 18) / 2 + 3, 12, 12); g.fillPath(mfBrush(g, MF_C.white));
+    }, mfToggleRemove);
+    MF.switchS.alignment = ["fill", "top"];
+    mfHint(MF.pullG, "Keyframes and expressions are never overwritten. Conflicts are unchecked by default.");
+    var pb = MF.pullG.add("group"); pb.orientation = "row"; pb.spacing = 6;
+    MF.pullBtn = mfBtn(pb, "Pull", 226, 32, "primary", mfPullApply);
+    mfBtn(pb, "Re-pull all", 104, 32, "ghost", mfPullAll);
 
+    // Push
     MF.pushG = stack.add("group"); MF.pushG.orientation = "column"; MF.pushG.alignChildren = ["fill", "top"]; MF.pushG.spacing = 8;
-    MF.pushList = MF.pushG.add("group"); MF.pushList.orientation = "column"; MF.pushList.alignChildren = ["fill", "top"]; MF.pushList.spacing = 6;
-    mfText(MF.pushG, "Only static values are pushed. Animated properties stay in After Effects.", MF_C.muted, 340, false, true);
-    var ub = MF.pushG.add("group"); ub.orientation = "row";
-    MF.pushBtn = mfBtn(ub, "Push", 226, 30, "primary", mfPushApply);
-    mfBtn(ub, "Check again", 110, 30, "ghost", mfPushCheck);
+    MF.pushList = MF.pushG.add("group"); MF.pushList.orientation = "column"; MF.pushList.alignChildren = ["fill", "top"]; MF.pushList.spacing = 4;
+    var sg = MF.pushG.add("group"); sg.orientation = "row"; sg.spacing = 0;
+    MF.segUpdate = mfBtn(sg, "Update design", 168, 30, "seg", function () { MF.pushMode = "update"; mfPushModeUI(); });
+    MF.segChat = mfBtn(sg, "Save for Claude", 168, 30, "seg", function () { MF.pushMode = "chat"; mfPushModeUI(); });
+    MF.pushHelp = mfHint(MF.pushG, "");
+    MF.pushBtn = mfBtn(MF.pushG, "Push", MF_W, 32, "primary", mfPushApply); MF.pushBtn.alignment = ["fill", "top"];
 
+    // History
     MF.logG = stack.add("group"); MF.logG.orientation = "column"; MF.logG.alignChildren = ["fill", "top"];
-    MF.logText = MF.logG.add("statictext", undefined, "No activity yet.", { multiline: true });
-    MF.logText.preferredSize = [340, 180]; MF.logText.graphics.font = mfFont("REGULAR", 11); mfFg(MF.logText, MF_C.muted);
+    MF.logList = MF.logG.add("group"); MF.logList.orientation = "column"; MF.logList.alignChildren = ["fill", "top"]; MF.logList.spacing = 0;
 
     mfBuildChat(stack);
+    MF.footS = mfSurface(w, MF_W, 26, mfDrawFoot); MF.footS.alignment = ["fill", "top"];
+    mfPushModeUI(true);
     w.onResizing = w.onResize = function () { this.layout.resize(); };
     if (docked) { w.layout.layout(true); } else { w.center(); w.show(); }
+    mfPullCheck(); mfPushCheck();
     mfShowTab("pull");
+}
+function mfPushModeUI(skipCheck) {
+    MF.segUpdate.mfOn = (MF.pushMode === "update"); MF.segChat.mfOn = !MF.segUpdate.mfOn;
+    mfRedraw(MF.segUpdate); mfRedraw(MF.segChat);
+    MF.pushHelp.text = MF.pushMode === "update" ? "Writes your edits into design.html. Animated layers stay in After Effects." : "Only saves push_changes.json. The design stays as it is until you ask Claude to apply it.";
+    if (!skipCheck) { mfPushButton(); }
 }
 
 metaforaOpen();
