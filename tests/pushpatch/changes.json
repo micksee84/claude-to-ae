@@ -1,0 +1,9 @@
+{"changes":[
+{"id":"Button","element":"Button","role":"box","hasBox":true,"props":{"move":[16,-8],"fill":"#112233"}},
+{"id":"Button.t0","element":"Button","role":"text","hasBox":true,"props":{"text":"Buy & save <now>","fontSize":20}},
+{"id":"Dot","element":"Dot","role":"box","hasBox":true,"props":{"fill":"#FF5A7A","opacity":0.6}},
+{"id":"Info Card","element":"Info Card","role":"box","hasBox":true,"props":{"size":[560,300],"dsize":[40,0],"rotate":3.5}},
+{"id":"Card Body.t0","element":"Card Body","role":"text","hasBox":false,"props":{"move":[0,12],"text":"New body"}},
+{"id":"Tag","element":"Tag","role":"box","hasBox":true,"props":{"opacity":0.6,"move":[5,5]}},
+{"id":"ghost","element":"nothere","role":"box","hasBox":true,"props":{"move":[1,1]}}
+],"skipped":[{"id":"Title","why":"position is animated, not pushed"}]}

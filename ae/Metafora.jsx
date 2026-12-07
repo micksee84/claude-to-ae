@@ -2,9 +2,11 @@
 // Pull = bring design updates from Claude into native layers. Push = send your After Effects edits back to the design.
 // Run it with File > Scripts > Run Script File, or from the bridge (metafora_launch.jsx). Needs designSync.jsx next to it.
 
-var MF_HOME = $.global.__mfHome || (function () { try { return File($.fileName).parent.fsName; } catch (e) { return "/Users/micksee/Documents/ae-mcp-bridge/metafora"; } })();
-var MF_DEFAULT_DIR = "/Users/micksee/Documents/ae-mcp-bridge/poster";
-$.evalFile(new File(MF_HOME + "/designSync.jsx"));
+// Metafora: one self-contained panel. In the ScriptUI Panels folder it docks; with File > Scripts > Run Script File it floats.
+// The merged build (build/build.py) puts designSync.jsx and pushPatch.jsx in front of this code; there are no other files to install.
+if (this instanceof Panel) { $.global.__mfPanel = this; }
+function mfDefaultDir() { var f = new Folder(Folder.myDocuments.fsName + "/Metafora/current"); return f.fsName; }
+var MF_DEFAULT_DIR = mfDefaultDir();
 var MF_SYNC = designSync;
 
 var MF_W = 336;
@@ -21,7 +23,7 @@ var MF_CHIP = {
     Removed: { bg: [0.294, 0.231, 0.231, 1], fg: [0.949, 0.627, 0.627, 1] }, Conflict: { bg: [0.298, 0.267, 0.212, 1], fg: [0.949, 0.761, 0.42, 1] },
     Animated: { bg: [0.22, 0.22, 0.22, 1], fg: [0.784, 0.784, 0.784, 1] }
 };
-var MF_VERSION = "0.41";
+var MF_VERSION = "0.5";
 // Keep one state object across re-runs of this file, so an already open window keeps working.
 var MF = $.global.__MF = $.global.__MF || { win: null, tab: "pull", pullRows: [], pushRows: [], pushData: null };
 MF.logEntries = MF.logEntries || [];
@@ -350,14 +352,16 @@ function mfPushApply() {
     for (i = 0; i < pd.diff.changes.length; i++) { if (sel[pd.diff.changes[i].id]) { picked.push(pd.diff.changes[i]); } }
     if (!picked.length) { return; }
     ds_saveJson(dir + "/push_changes.json", { changes: picked, skipped: pd.diff.skipped });
-    var design = new File(dir + "/design.html"), tool = new File(MF_HOME + "/tools/push.py"), note = "", acceptedN = 0;
-    if (design.exists && tool.exists && MF.pushMode !== "chat") {
-        var out = "", rep = null;
-        try { out = system.callSystem('/usr/bin/python3 "' + tool.fsName + '" patch "' + design.fsName + '" "' + dir + '/push_changes.json" --out "' + design.fsName + '" 2>&1'); } catch (e) { out = e.toString(); }
-        var j = String(out).indexOf("{");
-        try { rep = JSON.parse(String(out).substring(j)); } catch (e2) { rep = null; }
-        if (!rep || !rep.applied) { note = "could not patch design.html (" + String(out).split("\n")[0] + ")"; }
-        else {
+    var design = new File(dir + "/design.html"), note = "", acceptedN = 0;
+    if (design.exists && MF.pushMode !== "chat") {
+        var rep = null;
+        try {
+            design.encoding = "UTF-8"; design.open("r"); var src = design.read(); design.close();
+            var pr = pp_patch(src, { changes: picked, skipped: pd.diff.skipped });
+            design.encoding = "UTF-8"; design.open("w"); design.write(pr.html); design.close();
+            rep = pr.report;
+        } catch (e) { rep = null; note = "could not patch design.html (" + e.toString() + ")"; }
+        if (rep) {
             var okEl = {}, k;
             for (k = 0; k < rep.applied.length; k++) { okEl[rep.applied[k].element] = true; }
             for (i = 0; i < picked.length; i++) {

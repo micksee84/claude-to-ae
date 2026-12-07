@@ -1,0 +1,17 @@
+{
+  "manifest_version": "0.2",
+  "name": "metafora",
+  "display_name": "Metafora",
+  "version": "0.5.0",
+  "description": "Rebuild Claude designs as native After Effects layers, update them in place, and push AE edits back.",
+  "author": { "name": "Mick Seegobin" },
+  "server": { "type": "node", "entry_point": "server/index.js", "mcp_config": { "command": "node", "args": ["${__dirname}/server/index.js"] } },
+  "tools": [
+    { "name": "metafora_status", "description": "Check the shared folder and what is waiting." },
+    { "name": "metafora_send_design", "description": "Send a design scene to After Effects." },
+    { "name": "metafora_get_extractor", "description": "Get the in-browser extractor script." },
+    { "name": "metafora_get_design", "description": "Read the design HTML with AE edits applied." },
+    { "name": "metafora_install_panel", "description": "Prepare the one-time After Effects panel installer." }
+  ],
+  "compatibility": { "platforms": ["darwin", "win32"], "runtimes": { "node": ">=18" } }
+}
