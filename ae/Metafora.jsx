@@ -23,7 +23,7 @@ var MF_CHIP = {
     Removed: { bg: [0.294, 0.231, 0.231, 1], fg: [0.949, 0.627, 0.627, 1] }, Conflict: { bg: [0.298, 0.267, 0.212, 1], fg: [0.949, 0.761, 0.42, 1] },
     Animated: { bg: [0.22, 0.22, 0.22, 1], fg: [0.784, 0.784, 0.784, 1] }
 };
-var MF_VERSION = "0.5";
+var MF_VERSION = "0.51";
 // Keep one state object across re-runs of this file, so an already open window keeps working.
 var MF = $.global.__MF = $.global.__MF || { win: null, tab: "pull", pullRows: [], pushRows: [], pushData: null };
 MF.logEntries = MF.logEntries || [];
@@ -622,7 +622,6 @@ function metaforaOpen() {
 
     // Pull
     MF.pullG = stack.add("group"); MF.pullG.orientation = "column"; MF.pullG.alignChildren = ["fill", "top"]; MF.pullG.spacing = 8;
-    MF.pullList = MF.pullG.add("group"); MF.pullList.orientation = "column"; MF.pullList.alignChildren = ["fill", "top"]; MF.pullList.spacing = 4;
     MF.switchS = mfSurface(MF.pullG, MF_W, 28, function (g, W, H) {
         mfFill(g, W, H, MF_C.bg); mfStrAt(g, "Remove layers deleted in the design", [0.81, 0.81, 0.81, 1], 0, H / 2, mfFont("REGULAR", 12));
         mfRR(g, W - 32, (H - 18) / 2, 32, 18, 9, MF.removeOn ? MF_C.blue : MF_C.off);
@@ -633,15 +632,16 @@ function metaforaOpen() {
     var pb = MF.pullG.add("group"); pb.orientation = "row"; pb.spacing = 6;
     MF.pullBtn = mfBtn(pb, "Pull", 226, 32, "primary", mfPullApply);
     mfBtn(pb, "Re-pull all", 104, 32, "ghost", mfPullAll);
+    MF.pullList = MF.pullG.add("group"); MF.pullList.orientation = "column"; MF.pullList.alignChildren = ["fill", "top"]; MF.pullList.spacing = 4;
 
     // Push
     MF.pushG = stack.add("group"); MF.pushG.orientation = "column"; MF.pushG.alignChildren = ["fill", "top"]; MF.pushG.spacing = 8;
-    MF.pushList = MF.pushG.add("group"); MF.pushList.orientation = "column"; MF.pushList.alignChildren = ["fill", "top"]; MF.pushList.spacing = 4;
     var sg = MF.pushG.add("group"); sg.orientation = "row"; sg.spacing = 0;
     MF.segUpdate = mfBtn(sg, "Update design", 168, 30, "seg", function () { MF.pushMode = "update"; mfPushModeUI(); });
     MF.segChat = mfBtn(sg, "Save for Claude", 168, 30, "seg", function () { MF.pushMode = "chat"; mfPushModeUI(); });
     MF.pushHelp = mfHint(MF.pushG, "");
     MF.pushBtn = mfBtn(MF.pushG, "Push", MF_W, 32, "primary", mfPushApply); MF.pushBtn.alignment = ["fill", "top"];
+    MF.pushList = MF.pushG.add("group"); MF.pushList.orientation = "column"; MF.pushList.alignChildren = ["fill", "top"]; MF.pushList.spacing = 4;
 
     // History
     MF.logG = stack.add("group"); MF.logG.orientation = "column"; MF.logG.alignChildren = ["fill", "top"];
