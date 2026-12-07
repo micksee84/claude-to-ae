@@ -1,0 +1,24 @@
+<!doctype html><html><head><meta charset="utf-8"><title>Sample Poster</title>
+<style>
+*{box-sizing:border-box;margin:0}
+body{width:1280px;height:720px;background:#FFF6E5;font-family:Helvetica,Arial,sans-serif;position:relative;overflow:hidden}
+.band{position:absolute;left:0;top:0;width:1280px;height:120px;background:linear-gradient(90deg,#FF7A59,#FFB703)}
+h1{position:absolute;left:80px;top:28px;font-size:56px;font-weight:700;color:#fff;letter-spacing:1px}
+.card{position:absolute;left:80px;top:180px;width:520px;height:360px;background:#fff;border-radius:24px;border:4px solid #2B2D42;box-shadow:0 12px 24px rgba(0,0,0,.18);padding:32px}
+.card p{font-size:24px;line-height:34px;color:#2B2D42;width:440px}
+.card h2{font-size:34px;color:#EF476F;margin-bottom:12px}
+.btn{position:absolute;left:80px;top:580px;width:240px;height:72px;background:#06D6A0;border-radius:36px;color:#073B4C;font-weight:700;font-size:28px;text-align:center;line-height:72px}
+.dot{position:absolute;left:700px;top:200px;width:200px;height:200px;border-radius:50%;background:#118AB2}
+img.pic{position:absolute;left:940px;top:180px;width:240px;height:240px;border-radius:32px;object-fit:cover}
+.tag{position:absolute;left:700px;top:460px;width:300px;height:80px;background:#EF476F;border-radius:16px 16px 0 16px;color:#fff;font-size:30px;line-height:80px;text-align:center;transform:rotate(-6deg);opacity:.9}
+svg.icon{position:absolute;left:1080px;top:480px;width:96px;height:96px}
+</style></head><body>
+<div class="band" data-layer="Header Band"></div>
+<h1 data-layer="Title">Summer Sale</h1>
+<div style="width:560px;height:360px;translate:-20px 0px" class="card" data-layer="Info Card"><h2 data-layer="Card Title">Fresh and fun</h2><p data-layer="Card Body">Edited in After Effects, then pushed back to the design.</p></div>
+<div style="translate:16px -8px" class="btn" data-layer="Button">Shop now</div>
+<div style="background-color:#ff5a7a" class="dot" data-layer="Dot"></div>
+<img class="pic" data-layer="Photo" src="data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAMgAAADICAIAAAAiOjnJAAAEtElEQVR4Xu3b61EbYQyFYSdDCTRBDymCdqgg7VBGOkgT9JAMsxmP4/WFtX2kI+l9foeL9b2rXTD59ufXjx3waN8f/QmBT4QFCcKCBGFBgrAgQViQICxIEBYkCAsShAUJwoIEYUGCsCBBWJAgLEgQFiQICxKEBQnCggRhQYKwIEFYkCAsSBAWJAgLEoQFCcKCBGFBgrAg8ST5rNW9f2x+Ba/Pmz+kNcLa3ZLR2rrF2alNDeuGnbTV4ZeYF9mwsAJ6Omn/dccUNiOsrJ4u3DG7F9Y6LJ+e5hXWNCznpI4s32q7BdYurEJJHWqXV6OwiibVNK8WYTVIql1e9d/SaVbVXvHXVXljFR/9dZUfvMpurPZVFV9dBTfWnKSO2ir1K4lqG2tgVTVXV6mwJle1qDOBIrfCOgOVK/JEX2FjUdWFtxpd2YdFVed4T8Y7LO/Z5TOej3FYxlMz4jol17Bc5+XIclaWYVlOyprfxPzC8ptRDWZzMwvLbDrFOE3PKSynuVRlM0OnsNCITVg2l1p5HpP0CMtjFn0YzNMgLIMpNJQ91SJ/3RDm5++7vtTby10f3kj2xsq+sDpLnW1qWKmvfIS8CaeGhb7ywsq7mGZJmnNSWEmvdqiMaSeFhe4ywsq4gKYLn3lGWBggPKzwSwf/xE4+PCzMEBtW7EWDY4Hzjw0LYwSGFXi54KyoUwgMC5MQFiSiworawLgu5CyiwsIwhAWJkLBCdi820J9ISFiYh7AgoQ9Lv3VxC/G56MPCSIQFCcKChDgs8Y0cd1GejjgsTEVYkCAsSBAWJAgLEsqwlD904DFkZ6QMC4MRFiQICxKEBQnCggRhQYKwIEFYkCAsSBAWJAgLEoQFCcKCBGFBgrAgQViQUIb1+iz5lvFAsjNShoXBCAsShAUJwoIEYUFCHJbshw48gPJ0xGFhKsKCBGFBQh+W8kaO24nPRR8WRiIsSISEJd662Ex/IiFhYR7CgkRUWPrdi68KOYuosDAMYUEiMKyQDYwrok4hMCxMEhtW1OWC0wLnHxsWxggPK/CiwX9iJx8eFmbICCv20sGn8JlnhIUBksIKv4BGy5h2UlgZy3mojKp2u8Sw0FrexmJpBUhaVwYbK++V95c626f+893k7WXTP8c5qbfCReqF1Vb2VA3Coq2Hy67K4Blrz2AWTXhM0mNjoR2nsDwutdpsZugUFg9bd7KpyukZi4etOzlVZRkWe+sGZlW5hkVbm/hVZRwWbX2RZVXeYdHWVa5V2YdFWxcYV1UhLNo6ybuq3a7KXzcsc3z/uHpz6M8+qYXZL0gvKzJToToTKBXW8Ntinarq3AoPDbwtlkqq4K1wndcEBauqubH22q+umkkV31hHefVTuariG6vr6iqe1KLR/9JpcGdskVS7sBZF82qUVNOwyuXVLqnWYR3m5fleUNOe9ho9Y12wP8X0dxu79zQsrPXvJoILG9PT1LDWhelulPNiOjTjVnjZuoAb9tnsjNYI6xQquVu1P5tBEYQFCcKCBGFBgrAgQViQICxIEBYkCAsShAUJwoIEYUGCsCBBWJAgLEgQFiQICxKEBQnCggRhQYKwIEFYkCAsSBAWJAgLEoQFCcKCBGFB4i+SxsTRsb9pKgAAAABJRU5ErkJggg==">
+<div style="opacity:0.6" class="tag" data-layer="Tag">20% OFF</div>
+<svg class="icon" viewBox="0 0 24 24" data-layer="Star"><path fill="#FFB703" d="M12 2l3 7 7 .6-5.3 4.7 1.7 7.2L12 17.8 5.6 21.5l1.7-7.2L2 9.6 9 9z"/></svg>
+</body></html>

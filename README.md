@@ -34,6 +34,16 @@ Then send the bridge a command (file-based MCP bridge, `~/Documents/ae-mcp-bridg
 
 Edit the HTML, re-extract, send the same command: only changed layers are touched (`unchanged` count in the report), and keyframes stay. Add `"force": true` to rebuild everything.
 
+## Push (After Effects to design)
+
+Each sync saves `<comp>.baseline.json`. To push edits back: take a snapshot (`"mode":"snapshot"`), then
+
+```bash
+python3 tools/push.py apply baseline.json current.json design.html --out design.html
+```
+
+Edits become inline style overrides on the matching `data-layer` element. Animated properties are skipped and reported.
+
 ## Status
 
 See [docs/ROADMAP.md](docs/ROADMAP.md). Works today: solid and 2-stop gradient rects, per-corner radii, borders, drop shadow, clips, rotated text, point and box text, images, SVG, update-in-place.

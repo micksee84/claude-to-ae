@@ -7,6 +7,7 @@
 // Loaded on demand by the bridge command "syncDesign" (see mcp-bridge-auto.jsx).
 
 function designSync(args) {
+    if (args.mode === "snapshot") { return ds_snapshotCommand(args); }
     var report = {
         status: "success", created: 0, updated: 0, unchanged: 0, removed: 0, disabled: 0, skippedAnimatedProps: 0,
         warnings: [], errors: [], layers: []
@@ -135,11 +136,95 @@ function ds_run(args, report) {
         for (i = 0; i < scene.notes.length; i++) { report.warnings.push("extract: " + scene.notes[i]); }
     }
     report.layerCount = comp.numLayers;
+    if (!args.noBaseline) {
+        try {
+            var snap = ds_snapshot(comp);
+            var bf = new File(sceneDir + "/" + compName + ".baseline.json");
+            bf.encoding = "UTF-8"; bf.open("w"); bf.write(JSON.stringify(snap, null, 1)); bf.close();
+            report.baseline = bf.fsName;
+        } catch (e) { report.warnings.push("baseline snapshot failed: " + e.toString()); }
+    }
 }
 
 // ---------------------------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------------------------
+// ---------------------------------------------------------------------------------------------
+// snapshot: read the current state of every tagged layer (used as the baseline after a sync, and for push)
+// ---------------------------------------------------------------------------------------------
+function ds_r(n) { return Math.round(n * 1000) / 1000; }
+function ds_hex(c) {
+    function h(v) { var x = Math.round(Math.max(0, Math.min(1, v)) * 255).toString(16); return x.length < 2 ? "0" + x : x; }
+    return "#" + h(c[0]) + h(c[1]) + h(c[2]);
+}
+function ds_animatedProps(tr) {
+    var names = [["ADBE Position", "position"], ["ADBE Scale", "scale"], ["ADBE Rotate Z", "rotation"], ["ADBE Opacity", "opacity"]];
+    var out = [];
+    for (var i = 0; i < names.length; i++) {
+        var p = tr.property(names[i][0]);
+        if (p.numKeys > 0 || p.expressionEnabled) { out.push(names[i][1]); }
+    }
+    return out;
+}
+function ds_snapshot(comp) {
+    var snap = { comp: comp.name, width: comp.width, height: comp.height, layers: {} };
+    for (var i = 1; i <= comp.numLayers; i++) {
+        var l = comp.layer(i);
+        if (!l.comment || l.comment.indexOf("cd:") !== 0) { continue; }
+        var id = l.comment.substring(3).split("@@")[0];
+        if (id.indexOf("|matte") !== -1) { continue; }
+        var tr = l.property("ADBE Transform Group");
+        var pos = tr.property("ADBE Position").valueAtTime(0, false);
+        var scl = tr.property("ADBE Scale").valueAtTime(0, false);
+        var o = {
+            name: l.name, enabled: l.enabled,
+            pos: [ds_r(pos[0]), ds_r(pos[1])],
+            scale: [ds_r(scl[0]), ds_r(scl[1])],
+            rotation: ds_r(tr.property("ADBE Rotate Z").valueAtTime(0, false)),
+            opacity: ds_r(tr.property("ADBE Opacity").valueAtTime(0, false)),
+            animated: ds_animatedProps(tr)
+        };
+        var size = null;
+        if (l instanceof TextLayer) {
+            var td = l.property("ADBE Text Properties").property("ADBE Text Document").valueAtTime(0, false);
+            o.kind = "text"; o.text = td.text; o.fill = ds_hex(td.fillColor); o.fontSize = td.fontSize;
+        } else if (l instanceof ShapeLayer) {
+            o.kind = "shape";
+            var contents = l.property("ADBE Root Vectors Group");
+            for (var g = 1; g <= contents.numProperties; g++) {
+                var grp = contents.property(g);
+                if (grp.name !== "Fill") { continue; }
+                var gc = grp.property("ADBE Vectors Group");
+                var rect = ds_child(gc, "ADBE Vector Shape - Rect");
+                var fl = ds_child(gc, "ADBE Vector Graphic - Fill");
+                if (rect) { var sz = rect.property("ADBE Vector Rect Size").value; size = [sz[0], sz[1]]; }
+                if (fl) { o.fill = ds_hex(fl.property("ADBE Vector Fill Color").value); }
+            }
+            if (!size) { var sr = l.sourceRectAtTime(0, false); size = [sr.width, sr.height]; }
+        } else if (l instanceof AVLayer && l.source) {
+            o.kind = (l.source.mainSource instanceof SolidSource) ? "solid" : "footage";
+            size = [l.source.width, l.source.height];
+            if (o.kind === "solid") { o.fill = ds_hex(l.source.mainSource.color); }
+        }
+        if (size) { o.size = [ds_r(size[0] * o.scale[0] / 100), ds_r(size[1] * o.scale[1] / 100)]; }
+        snap.layers[id] = o;
+    }
+    return snap;
+}
+function ds_snapshotCommand(args) {
+    var comp = null;
+    for (var i = 1; i <= app.project.numItems; i++) {
+        var it = app.project.item(i);
+        if (it instanceof CompItem && (it.comment === "claude-design:" + args.compName || it.name === args.compName)) { comp = it; break; }
+    }
+    if (!comp) { return JSON.stringify({ status: "error", message: "Comp not found: " + args.compName }); }
+    var snap = ds_snapshot(comp);
+    var out = new File(args.outPath);
+    out.encoding = "UTF-8"; out.open("w"); out.write(JSON.stringify(snap, null, 1)); out.close();
+    var n = 0; for (var k in snap.layers) { if (snap.layers.hasOwnProperty(k)) { n++; } }
+    return JSON.stringify({ status: "success", layers: n, outPath: out.fsName });
+}
+
 // content hash of a node (plus the file stamp for images), used to skip unchanged layers on re-sync
 function ds_nodeHash(ctx, node) {
     var str = JSON.stringify(node);
