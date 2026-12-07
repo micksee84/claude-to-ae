@@ -21,7 +21,7 @@ var MF_CHIP = {
     Removed: { bg: [0.294, 0.231, 0.231, 1], fg: [0.949, 0.627, 0.627, 1] }, Conflict: { bg: [0.298, 0.267, 0.212, 1], fg: [0.949, 0.761, 0.42, 1] },
     Animated: { bg: [0.22, 0.22, 0.22, 1], fg: [0.784, 0.784, 0.784, 1] }
 };
-var MF_VERSION = "0.32";
+var MF_VERSION = "0.4";
 // Keep one state object across re-runs of this file, so an already open window keeps working.
 var MF = $.global.__MF = $.global.__MF || { win: null, tab: "pull", pullRows: [], pushRows: [], pushData: null };
 MF.logEntries = MF.logEntries || [];
@@ -33,7 +33,22 @@ function mfPen(g, c, wd) { return g.newPen(g.PenType.SOLID_COLOR, c, wd || 1); }
 function mfBrush(g, c) { return g.newBrush(g.BrushType.SOLID_COLOR, c); }
 function mfFg(el, c) { try { el.graphics.foregroundColor = mfPen(el.graphics, c); } catch (e) { } }
 function mfFont(style, size) { return ScriptUI.newFont("Helvetica", style, size); }
-function mfRedraw(el) { try { el.visible = false; el.visible = true; } catch (e) { } }
+// Redraw a drawn control. Skip controls inside a hidden tab: toggling .visible on them would make them show through the active tab.
+function mfTabOf(el) {
+    var p = el.parent;
+    while (p) { if (p === MF.pullG) { return "pull"; } if (p === MF.pushG) { return "push"; } if (p === MF.logG) { return "log"; } if (p === MF.chatG) { return "chat"; } p = p.parent; }
+    return "";
+}
+function mfRedraw(el) {
+    try { var t = mfTabOf(el); if (t && t !== MF.tab) { return; } el.visible = false; el.visible = true; } catch (e) { }
+}
+function mfRedrawTree(g) {
+    for (var i = 0; i < g.children.length; i++) {
+        var c = g.children[i];
+        if (c.mfDraw || c.mfKind) { mfRedraw(c); }
+        if (c.children && c.children.length) { mfRedrawTree(c); }
+    }
+}
 
 function mfFill(g, W, H, c) { g.newPath(); g.rectPath(0, 0, W, H); g.fillPath(mfBrush(g, c)); }
 function mfRR(g, x, y, w, h, r, c) {
@@ -208,6 +223,7 @@ function mfRender(container, rows, onChange) {
         })(rows[i]);
     }
     MF.win.layout.layout(true);
+    mfChrome();
 }
 function mfCount(rows) { var n = 0; for (var i = 0; i < rows.length; i++) { if (rows[i].checked && !rows[i].noCheck) { n++; } } return n; }
 function mfPlural(n, w) { return n + " " + w + (n === 1 ? "" : "s"); }
@@ -224,7 +240,7 @@ function mfRenderLog() {
         });
         s.mfEntry = MF.logEntries[i]; s.alignment = ["fill", "top"];
     }
-    if (MF.win) { MF.win.layout.layout(true); }
+    if (MF.win) { MF.win.layout.layout(true); mfChrome(); }
 }
 
 // ---- pull ------------------------------------------------------------------------------------------
@@ -545,6 +561,9 @@ function mfShowTab(t) {
     else if (t === "chat" && !mfKey()) { sm = "Add your Anthropic API key in Settings to chat."; }
     MF.status.text = sm;
     mfChrome();
+    var cur = MF.logG;
+    if (t === "pull") { cur = MF.pullG; } else if (t === "push") { cur = MF.pushG; } else if (t === "chat") { cur = MF.chatG; }
+    mfRedrawTree(cur);
 }
 
 function mfSettings() {
