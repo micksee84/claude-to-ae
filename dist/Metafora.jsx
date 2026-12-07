@@ -981,7 +981,7 @@ var MF_CHIP = {
     Removed: { bg: [0.294, 0.231, 0.231, 1], fg: [0.949, 0.627, 0.627, 1] }, Conflict: { bg: [0.298, 0.267, 0.212, 1], fg: [0.949, 0.761, 0.42, 1] },
     Animated: { bg: [0.22, 0.22, 0.22, 1], fg: [0.784, 0.784, 0.784, 1] }
 };
-var MF_VERSION = "0.51";
+var MF_VERSION = "0.52";
 // Keep one state object across re-runs of this file, so an already open window keeps working.
 var MF = $.global.__MF = $.global.__MF || { win: null, tab: "pull", pullRows: [], pushRows: [], pushData: null };
 MF.logEntries = MF.logEntries || [];
@@ -1322,8 +1322,11 @@ function mfPushApply() {
         if (rep) {
             var okEl = {}, k;
             for (k = 0; k < rep.applied.length; k++) { okEl[rep.applied[k].element] = true; }
+            var textFail = {};
+            for (k = 0; k < rep.skipped.length; k++) { if (rep.skipped[k].element && String(rep.skipped[k].why).indexOf("text not replaced") === 0) { textFail[rep.skipped[k].element] = true; } }
             for (i = 0; i < picked.length; i++) {
                 var pc = picked[i], p = pc.props, textOnlyMove = (pc.role === "text" && pc.hasBox && !(p.text !== undefined || p.fill !== undefined || p.fontSize !== undefined));
+                if (textFail[pc.element] && p.text !== undefined) { continue; }
                 if (okEl[pc.element] && !textOnlyMove) { pd.base.layers[pc.id] = pd.cur.layers[pc.id]; acceptedN++; }
             }
             if (acceptedN) { ds_saveJson(dir + "/" + pd.comp + ".baseline.json", pd.base); }
@@ -1481,7 +1484,9 @@ function mfChatSend() {
         var lines = []; for (var i = 0; i < acts.length; i++) { lines.push(acts[i].layer + " → " + acts[i].prop + " = " + JSON.stringify(acts[i].value)); }
         mfChatAdd("Proposed", lines.join("\n"));
     }
-    MF.chatApply.mfDisabled = !MF.pendingActions; mfSetLabel(MF.chatApply, MF.pendingActions ? "Apply " + MF.pendingActions.length + " edit" + (MF.pendingActions.length === 1 ? "" : "s") : "No edits proposed");
+    MF.chatApply.mfDisabled = !MF.pendingActions; var applyLbl = "No edits proposed";
+    if (MF.pendingActions) { applyLbl = "Apply " + mfPlural(MF.pendingActions.length, "edit"); }
+    mfSetLabel(MF.chatApply, applyLbl);
     mfStatus("Ready");
 }
 function mfChatApplyNow() {
