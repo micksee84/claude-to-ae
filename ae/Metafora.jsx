@@ -21,7 +21,7 @@ var MF_CHIP = {
     Removed: { bg: [0.294, 0.231, 0.231, 1], fg: [0.949, 0.627, 0.627, 1] }, Conflict: { bg: [0.298, 0.267, 0.212, 1], fg: [0.949, 0.761, 0.42, 1] },
     Animated: { bg: [0.22, 0.22, 0.22, 1], fg: [0.784, 0.784, 0.784, 1] }
 };
-var MF_VERSION = "0.4";
+var MF_VERSION = "0.41";
 // Keep one state object across re-runs of this file, so an already open window keeps working.
 var MF = $.global.__MF = $.global.__MF || { win: null, tab: "pull", pullRows: [], pushRows: [], pushData: null };
 MF.logEntries = MF.logEntries || [];
@@ -411,7 +411,6 @@ function mfContext() {
 function mfChatAdd(who, text) {
     MF.chatLog += (MF.chatLog ? "\n\n" : "") + who + ":  " + text;
     MF.chatOut.text = MF.chatLog;
-    try { MF.chatOut.active = false; MF.chatOut.textselection = MF.chatLog.length; } catch (e) { }
 }
 
 function mfApiCall(messages) {
