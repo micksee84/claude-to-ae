@@ -84,15 +84,27 @@ function ds_run(args, report) {
 
     var order = []; // layers in scene order (bottom to top)
     var seen = {};
+    var touched = {};
+    var only = null, removeSet = {};
+    var oi;
+    if (args.onlyIds) { only = {}; for (oi = 0; oi < args.onlyIds.length; oi++) { only[args.onlyIds[oi]] = true; } }
+    if (args.removeIds) { for (oi = 0; oi < args.removeIds.length; oi++) { removeSet[args.removeIds[oi]] = true; } }
     var n;
     for (n = 0; n < scene.nodes.length; n++) {
         var node = scene.nodes[n];
         seen[node.id] = true;
         seen[node.id + "|matte"] = true;
+        if (only && !only[node.id]) { if (existing[node.id]) { order.push(existing[node.id]); } continue; }
         try {
             var res;
             var h = ds_nodeHash(ctx, node);
             var prev = existing[node.id];
+            // a node that came back in the design: un-remove its layers
+            var kinds = [node.id, node.id + "|matte"];
+            for (var ki = 0; ki < kinds.length; ki++) {
+                var rl = existing[kinds[ki]];
+                if (rl && rl.name.indexOf("[removed] ") === 0) { rl.name = rl.name.substring(10); rl.enabled = true; touched[node.id] = true; if (ki === 0) { report.updated++; } }
+            }
             if (prev && !args.force && hashes[node.id] === h) {
                 report.unchanged++;
                 order.push(prev);
@@ -104,6 +116,7 @@ function ds_run(args, report) {
             else { report.warnings.push("Unsupported node type '" + node.type + "' for " + node.id); continue; }
             if (res && res.layer) {
                 res.layer.comment = "cd:" + node.id + "@@" + h;
+                touched[node.id] = true;
                 order.push(res.layer);
             }
         } catch (e) {
@@ -122,6 +135,7 @@ function ds_run(args, report) {
     // layers whose design element disappeared
     for (var id in existing) {
         if (!existing.hasOwnProperty(id) || seen[id]) { continue; }
+        if (only && !removeSet[id.split("|")[0]]) { continue; }
         var gone = existing[id];
         try {
             if (args.removeMissing) { gone.remove(); report.removed++; }
@@ -139,9 +153,28 @@ function ds_run(args, report) {
     if (!args.noBaseline) {
         try {
             var snap = ds_snapshot(comp);
-            var bf = new File(sceneDir + "/" + compName + ".baseline.json");
-            bf.encoding = "UTF-8"; bf.open("w"); bf.write(JSON.stringify(snap, null, 1)); bf.close();
-            report.baseline = bf.fsName;
+            var bfPath = sceneDir + "/" + compName + ".baseline.json";
+            var oldBase = args.fullBaseline ? null : ds_loadJson(bfPath);
+            if (oldBase && oldBase.layers) {
+                for (var sid in snap.layers) {
+                    if (snap.layers.hasOwnProperty(sid) && !touched[sid] && oldBase.layers[sid]) { snap.layers[sid] = oldBase.layers[sid]; }
+                }
+            }
+            ds_saveJson(bfPath, snap);
+            report.baseline = bfPath;
+            // the design as last synced, kept node by node so a later pull can describe what changed
+            var syPath = sceneDir + "/" + compName + ".synced.json";
+            var oldSy = ds_loadJson(syPath);
+            var oldById = {};
+            if (oldSy && oldSy.nodes) { for (var q = 0; q < oldSy.nodes.length; q++) { oldById[oldSy.nodes[q].id] = oldSy.nodes[q]; } }
+            var merged = [], mseen = {};
+            for (var m = 0; m < scene.nodes.length; m++) {
+                var nn = scene.nodes[m];
+                mseen[nn.id] = true;
+                merged.push((touched[nn.id] || !oldById[nn.id]) ? nn : oldById[nn.id]);
+            }
+            for (var oid in oldById) { if (oldById.hasOwnProperty(oid) && !mseen[oid] && !removeSet[oid]) { merged.push(oldById[oid]); } }
+            ds_saveJson(syPath, { name: scene.name, width: scene.width, height: scene.height, nodes: merged });
         } catch (e) { report.warnings.push("baseline snapshot failed: " + e.toString()); }
     }
 }
@@ -223,6 +256,87 @@ function ds_snapshotCommand(args) {
     out.encoding = "UTF-8"; out.open("w"); out.write(JSON.stringify(snap, null, 1)); out.close();
     var n = 0; for (var k in snap.layers) { if (snap.layers.hasOwnProperty(k)) { n++; } }
     return JSON.stringify({ status: "success", layers: n, outPath: out.fsName });
+}
+
+// ---------------------------------------------------------------------------------------------
+// shared helpers for the Metafora panel: json files, push diff, change descriptions
+// ---------------------------------------------------------------------------------------------
+function ds_loadJson(path) {
+    var f = new File(path);
+    if (!f.exists) { return null; }
+    f.encoding = "UTF-8"; f.open("r"); var t = f.read(); f.close();
+    try { return JSON.parse(t); } catch (e) { return null; }
+}
+function ds_saveJson(path, obj) {
+    var f = new File(path);
+    f.encoding = "UTF-8"; f.open("w"); f.write(JSON.stringify(obj, null, 1)); f.close();
+}
+function ds_elementOf(id) { return id.replace(/(#[^#]*|\.t\d+)$/, ""); }
+function ds_fix(n) { n = Math.round(n * 100) / 100; return String(n); }
+
+// AE edits since the baseline, as design-level changes (same rules as tools/push.py)
+function ds_diff(base, cur) {
+    var changes = [], skipped = [], hasBox = {}, id;
+    var note = function (nid, p) { skipped.push({ id: nid, why: p + " is animated, not pushed" }); };
+    for (id in base.layers) { if (base.layers.hasOwnProperty(id) && base.layers[id].kind !== "text") { hasBox[ds_elementOf(id)] = true; } }
+    for (id in cur.layers) {
+        if (!cur.layers.hasOwnProperty(id)) { continue; }
+        var c = cur.layers[id], b = base.layers[id];
+        if (!b) { skipped.push({ id: id, why: "new layer in After Effects, not in the last sync" }); continue; }
+        var anim = {}, k;
+        for (k = 0; k < (b.animated || []).length; k++) { anim[b.animated[k]] = true; }
+        for (k = 0; k < (c.animated || []).length; k++) { anim[c.animated[k]] = true; }
+        var props = {}, any = false;
+        var dx = c.pos[0] - b.pos[0], dy = c.pos[1] - b.pos[1];
+        if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) { if (anim.position) { note(id, "position"); } else { props.move = [Math.round(dx * 100) / 100, Math.round(dy * 100) / 100]; any = true; } }
+        if (b.size && c.size) {
+            var dw = c.size[0] - b.size[0], dh = c.size[1] - b.size[1];
+            if (Math.abs(dw) > 0.5 || Math.abs(dh) > 0.5) { if (anim.scale) { note(id, "scale"); } else { props.size = [c.size[0], c.size[1]]; props.dsize = [Math.round(dw * 100) / 100, Math.round(dh * 100) / 100]; any = true; } }
+        }
+        if (Math.abs(c.rotation - b.rotation) > 0.05) { if (anim.rotation) { note(id, "rotation"); } else { props.rotate = Math.round((c.rotation - b.rotation) * 100) / 100; any = true; } }
+        if (Math.abs(c.opacity - b.opacity) > 0.5) { if (anim.opacity) { note(id, "opacity"); } else { props.opacity = Math.round(c.opacity * 10) / 1000; any = true; } }
+        if (c.fill && c.fill !== b.fill && c.kind !== "solid") { props.fill = c.fill; any = true; }
+        if (c.kind === "text") {
+            if (c.text !== b.text) { props.text = String(c.text).replace(/[\r\n]+/g, " "); any = true; }
+            if (c.fontSize !== b.fontSize) { props.fontSize = c.fontSize; any = true; }
+        }
+        if (any) { changes.push({ id: id, element: ds_elementOf(id), role: c.kind === "text" ? "text" : "box", hasBox: !!hasBox[ds_elementOf(id)], props: props }); }
+    }
+    return { changes: changes, skipped: skipped };
+}
+function ds_describeProps(p) {
+    var out = [];
+    if (p.move) { out.push("Move " + ds_fix(p.move[0]) + ", " + ds_fix(p.move[1])); }
+    if (p.size) { out.push("Size " + ds_fix(p.size[0]) + "\u00D7" + ds_fix(p.size[1])); }
+    if (p.rotate) { out.push("Rotate " + ds_fix(p.rotate) + "\u00B0"); }
+    if (p.opacity !== undefined) { out.push("Opacity " + Math.round(p.opacity * 100) + "%"); }
+    if (p.fill) { out.push("Colour " + p.fill); }
+    if (p.text !== undefined) { out.push("Text edited"); }
+    if (p.fontSize) { out.push("Font size " + ds_fix(p.fontSize)); }
+    return out.join(", ");
+}
+function ds_cHex(c) {
+    function h(v) { var x = Math.round(v).toString(16); return x.length < 2 ? "0" + x : x; }
+    return c ? "#" + h(c.r) + h(c.g) + h(c.b) : "";
+}
+// what changed between two scene nodes (the incoming design vs the last synced one)
+function ds_describeNodes(o, n) {
+    if (!o) { return "New layer"; }
+    var out = [];
+    if (n.type === "text") {
+        if (o.text && n.text) {
+            if (o.text.content !== n.text.content) { out.push("Text edited"); }
+            if (ds_cHex(o.text.color) !== ds_cHex(n.text.color)) { out.push("Colour " + ds_cHex(o.text.color) + " \u2192 " + ds_cHex(n.text.color)); }
+            if (o.text.fontSize !== n.text.fontSize) { out.push("Font size " + ds_fix(o.text.fontSize) + " \u2192 " + ds_fix(n.text.fontSize)); }
+        }
+    } else if (o.fill && n.fill && o.fill.type === "solid" && n.fill.type === "solid" && ds_cHex(o.fill.color) !== ds_cHex(n.fill.color)) {
+        out.push("Colour " + ds_cHex(o.fill.color) + " \u2192 " + ds_cHex(n.fill.color));
+    }
+    if (Math.abs(o.x - n.x) > 0.5 || Math.abs(o.y - n.y) > 0.5) { out.push("Position " + ds_fix(o.x) + "," + ds_fix(o.y) + " \u2192 " + ds_fix(n.x) + "," + ds_fix(n.y)); }
+    if (Math.abs(o.w - n.w) > 0.5 || Math.abs(o.h - n.h) > 0.5) { out.push("Size " + ds_fix(o.w) + "\u00D7" + ds_fix(o.h) + " \u2192 " + ds_fix(n.w) + "\u00D7" + ds_fix(n.h)); }
+    if (Math.abs((o.opacity == null ? 1 : o.opacity) - (n.opacity == null ? 1 : n.opacity)) > 0.005) { out.push("Opacity " + Math.round((o.opacity == null ? 1 : o.opacity) * 100) + "% \u2192 " + Math.round((n.opacity == null ? 1 : n.opacity) * 100) + "%"); }
+    if (Math.abs((o.rotation || 0) - (n.rotation || 0)) > 0.05) { out.push("Rotation " + ds_fix(o.rotation || 0) + "\u00B0 \u2192 " + ds_fix(n.rotation || 0) + "\u00B0"); }
+    return out.length ? out.join(", ") : "Updated";
 }
 
 // content hash of a node (plus the file stamp for images), used to skip unchanged layers on re-sync
