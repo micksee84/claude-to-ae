@@ -32,7 +32,7 @@ Then send the bridge a command (file-based MCP bridge, `~/Documents/ae-mcp-bridg
   "compName":"Sample Poster"}}
 ```
 
-Edit the HTML, re-extract, send the same command: layers update, keyframes stay.
+Edit the HTML, re-extract, send the same command: only changed layers are touched (`unchanged` count in the report), and keyframes stay. Add `"force": true` to rebuild everything.
 
 ## Status
 

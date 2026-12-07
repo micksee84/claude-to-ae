@@ -8,7 +8,7 @@
 
 function designSync(args) {
     var report = {
-        status: "success", created: 0, updated: 0, removed: 0, disabled: 0, skippedAnimatedProps: 0,
+        status: "success", created: 0, updated: 0, unchanged: 0, removed: 0, disabled: 0, skippedAnimatedProps: 0,
         warnings: [], errors: [], layers: []
     };
     app.beginUndoGroup("Claude design sync");
@@ -71,9 +71,14 @@ function ds_run(args, report) {
 
     // map existing tagged layers
     var existing = {};
+    var hashes = {};
     for (i = 1; i <= comp.numLayers; i++) {
         var ly = comp.layer(i);
-        if (ly.comment && ly.comment.indexOf("cd:") === 0) { existing[ly.comment.substring(3)] = ly; }
+        if (ly.comment && ly.comment.indexOf("cd:") === 0) {
+            var parts = ly.comment.substring(3).split("@@");
+            existing[parts[0]] = ly;
+            hashes[parts[0]] = parts.length > 1 ? parts[1] : "";
+        }
     }
 
     var order = []; // layers in scene order (bottom to top)
@@ -85,11 +90,21 @@ function ds_run(args, report) {
         seen[node.id + "|matte"] = true;
         try {
             var res;
+            var h = ds_nodeHash(ctx, node);
+            var prev = existing[node.id];
+            if (prev && !args.force && hashes[node.id] === h) {
+                report.unchanged++;
+                order.push(prev);
+                continue;
+            }
             if (node.type === "rect") { res = ds_rect(ctx, node, existing); }
             else if (node.type === "text") { res = ds_text(ctx, node, existing); }
             else if (node.type === "image" || node.type === "svg") { res = ds_image(ctx, node, existing); }
             else { report.warnings.push("Unsupported node type '" + node.type + "' for " + node.id); continue; }
-            if (res && res.layer) { order.push(res.layer); }
+            if (res && res.layer) {
+                res.layer.comment = "cd:" + node.id + "@@" + h;
+                order.push(res.layer);
+            }
         } catch (e) {
             report.errors.push(node.id + ": " + e.toString() + (e.line ? " (line " + e.line + ")" : ""));
         }
@@ -125,6 +140,18 @@ function ds_run(args, report) {
 // ---------------------------------------------------------------------------------------------
 // helpers
 // ---------------------------------------------------------------------------------------------
+// content hash of a node (plus the file stamp for images), used to skip unchanged layers on re-sync
+function ds_nodeHash(ctx, node) {
+    var str = JSON.stringify(node);
+    if (node.file) {
+        var f = new File(ctx.sceneDir + "/" + node.file);
+        if (f.exists) { str += "|" + f.length + "|" + f.modified.getTime(); }
+    }
+    var h = 5381;
+    for (var i = 0; i < str.length; i++) { h = ((h << 5) + h + str.charCodeAt(i)) & 0x7fffffff; }
+    return h.toString(36);
+}
+
 function ds_getFolder(name) {
     for (var i = 1; i <= app.project.numItems; i++) {
         var it = app.project.item(i);

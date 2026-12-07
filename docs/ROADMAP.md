@@ -3,8 +3,9 @@
 ## Next
 - [ ] Single command: design link -> extract -> sync -> short report
 - [ ] Extract inside the live page via browser tools (no Playwright, no file copy)
-- [ ] Changed-only sync (per-node hash in the layer comment)
-- [ ] Keyframe-survival test and automated visual diff against reference.png
+- [x] Changed-only sync (per-node hash in the layer comment)
+- [x] Keyframe-survival test (tests/keyframe-survival)
+- [ ] Automated visual diff against reference.png
 - [ ] Faster bridge polling
 
 ## Then
