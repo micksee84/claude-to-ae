@@ -78,5 +78,16 @@ function handle(m) {
   }
   if (id !== undefined && id !== null) { send({ jsonrpc: '2.0', id, result: {} }); }
 }
-let buf = '';
-process.stdin.on('data', d => { buf += d; let i; while ((i = buf.indexOf('\n')) >= 0) { const l = buf.slice(0, i).trim(); buf = buf.slice(i + 1); if (l) { try { handle(JSON.parse(l)); } catch (e) { } } } });
+// stdin framing: decode UTF-8 safely across chunk boundaries, and only scan new data for the newline.
+process.stdin.setEncoding('utf8');
+let buf = '', scanFrom = 0;
+process.stdin.on('data', d => {
+  buf += d;
+  let i;
+  while ((i = buf.indexOf('\n', scanFrom)) >= 0) {
+    const l = buf.slice(0, i).trim();
+    buf = buf.slice(i + 1); scanFrom = 0;
+    if (l) { try { handle(JSON.parse(l)); } catch (e) { } }
+  }
+  scanFrom = buf.length;
+});

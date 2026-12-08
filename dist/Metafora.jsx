@@ -981,7 +981,7 @@ var MF_CHIP = {
     Removed: { bg: [0.294, 0.231, 0.231, 1], fg: [0.949, 0.627, 0.627, 1] }, Conflict: { bg: [0.298, 0.267, 0.212, 1], fg: [0.949, 0.761, 0.42, 1] },
     Animated: { bg: [0.22, 0.22, 0.22, 1], fg: [0.784, 0.784, 0.784, 1] }
 };
-var MF_VERSION = "0.52";
+var MF_VERSION = "0.53";
 // Keep one state object across re-runs of this file, so an already open window keeps working.
 var MF = $.global.__MF = $.global.__MF || { win: null, tab: "pull", pullRows: [], pushRows: [], pushData: null };
 MF.logEntries = MF.logEntries || [];
@@ -1256,6 +1256,7 @@ function mfPullApply() {
     try { res = JSON.parse(MF_SYNC({ scenePath: mfDir() + "/scene.json", compName: scene.name, onlyIds: only, removeIds: rem })); }
     catch (e) { mfLog("Pull failed: " + e.toString()); mfStatus("Pull failed: " + e.toString()); return; }
     var msg = "Pulled " + mfPlural(res.created + res.updated, "layer") + " (" + res.created + " new)" + (res.skippedAnimatedProps ? ", " + res.skippedAnimatedProps + " keyframed kept" : "") + (res.errors.length ? ", " + res.errors.length + " errors" : "");
+    if (res.disabled || res.removed) { msg += ", " + mfPlural((res.disabled || 0) + (res.removed || 0), "layer") + " marked removed"; }
     mfLog(msg + (res.errors.length ? ": " + res.errors[0] : ""), "←");
     mfPullCheck(); mfPushCheck();
     mfSetMsg("pull", msg);
